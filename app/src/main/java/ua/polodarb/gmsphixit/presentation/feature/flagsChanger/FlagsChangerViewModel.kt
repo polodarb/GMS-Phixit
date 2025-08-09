@@ -14,6 +14,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import ua.polodarb.gmsphixit.core.phixit.InitRootDB
 import ua.polodarb.gmsphixit.core.phixit.model.ParcelableFlagModel
 import ua.polodarb.gmsphixit.core.phixit.model.ParcelableBoolFlag
+import ua.polodarb.gmsphixit.data.persistence.PersistedFlagsRepository
 import javax.inject.Inject
 
 @HiltViewModel
@@ -90,6 +91,8 @@ class FlagsChangerViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 rootDB.getRootDatabase().updateFlag(currentPackageName, flagName, newValue)
+                // persist change for reapply
+                PersistedFlagsRepository.saveFlag(getApplication(), currentPackageName, flagName, newValue)
             } catch (e: Exception) {
                 launch(Dispatchers.Main) {
                     val rolledBack = state.flags.map {
@@ -108,6 +111,8 @@ class FlagsChangerViewModel @Inject constructor(
             try {
                 val phixitService = rootDB.getRootDatabase()
                 phixitService.addBoolFlag(currentPackageName, flagName, flagValue)
+                // save for future reapply
+                PersistedFlagsRepository.saveFlag(getApplication(), currentPackageName, flagName, flagValue)
                 val updatedFlags = phixitService.getBoolFlags(currentPackageName).distinctBy { it.name }
                 launch(Dispatchers.Main) {
                     state = state.copy(
