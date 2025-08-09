@@ -166,4 +166,5 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.material)
 
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
 }

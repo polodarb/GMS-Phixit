@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
                      tools:ignore="QueryAllPackagesPermission"/>
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
             android:name=".PhixitApplication"
@@ -35,6 +36,13 @@
                 android:exported="false"
                 android:screenOrientation="portrait"
                 android:theme="@style/Theme.GMSPhixit" />
+
+        <receiver android:name="ua.polodarb.gmsphixit.core.boot.FlagsBootReceiver"
+                  android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>
