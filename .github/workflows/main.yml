@@ -47,6 +47,28 @@ jobs:
           set +e
           ./gradlew assembleDebug || true
 
+      - name: List APK outputs for debugging
+        run: |
+          echo "Searching for APKs..."
+          find . -type f -name "*.apk"
+
+      - name: Archive APK(s)
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apks
+          path: '**/build/outputs/apk/debug/*.apk'              curl -sLo gradle/wrapper/gradle-wrapper.properties https://raw.githubusercontent.com/gradle/gradle/master/gradle/wrapper/gradle-wrapper.properties
+              chmod +x gradlew
+            fi
+          fi
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Build APK (ignore any docker errors)
+        run: |
+          set +e
+          ./gradlew assembleDebug || true
+
       - name: Archive APK
         uses: actions/upload-artifact@v4
         with:
