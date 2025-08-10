@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -31,9 +32,16 @@ class CrashActivity : ComponentActivity() {
         val intentMain = Intent(this, MainActivity::class.java)
         val stackTraceKey = intent.getStringExtra(STACK_TRACE_KEY)
 
-        if (intent.getStringExtra(STACK_TRACE_KEY)?.contains(Constants.GMS_DB_CRASH_MSG) == true) {
+        val stackTrace = intent.getStringExtra(STACK_TRACE_KEY)
+        // Handle specific database errors by restarting the app
+        if (stackTrace?.contains(Constants.GMS_DB_CRASH_MSG) == true ||
+            stackTrace?.contains("DatabaseNotFoundException") == true ||
+            stackTrace?.contains("Database not initialized") == true ||
+            stackTrace?.contains("DB not init") == true) {
+            Log.i("CrashActivity", "Database error detected, restarting app")
             startActivity(intentMain)
             finishAffinity()
+            return
         }
 
         setContent {

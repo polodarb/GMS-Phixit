@@ -10,11 +10,14 @@ import com.topjohnwu.superuser.ipc.RootService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import ua.polodarb.gmsphixit.core.phixit.service.IPhixitFlagsService
 import ua.polodarb.gmsphixit.core.phixit.service.PhixitFlagsService
+import ua.polodarb.gmsphixit.core.phixit.service.DatabaseNotFoundException
 import javax.inject.Inject
 
-data class DatabaseInitializationState(val isInitialized: Boolean)
+data class DatabaseInitializationState(val isInitialized: Boolean, val error: String? = null)
 
 class InitRootDB @Inject constructor(
     @ApplicationContext private val context: Context
@@ -25,16 +28,25 @@ class InitRootDB @Inject constructor(
     val databaseInitializationStateFlow: Flow<DatabaseInitializationState> =
         _databaseInitializationStateFlow
 
-    fun setDatabaseInitialized(isInitialized: Boolean) {
-        _databaseInitializationStateFlow.value = DatabaseInitializationState(isInitialized)
+    fun setDatabaseInitialized(isInitialized: Boolean, error: String? = null) {
+        _databaseInitializationStateFlow.value = DatabaseInitializationState(isInitialized, error)
     }
 
     private var rootDatabase: IPhixitFlagsService? = null
+    private var serviceConnection: ServiceConnection? = null
+    private var isConnecting = false
 
     fun initDB() {
+        if (isConnecting) {
+            Log.d("InitRootDB", "initDB already in progress, skipping")
+            return
+        }
+        
         Log.d("InitRootDB", "initDB called")
+        isConnecting = true
+        
         val intent = Intent(context, PhixitFlagsService::class.java)
-        val service = object : ServiceConnection {
+        serviceConnection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                 Log.d("InitRootDB", "onServiceConnected: $name, binder=$binder")
                 try {
@@ -42,9 +54,14 @@ class InitRootDB @Inject constructor(
                     Log.d("InitRootDB", "rootDatabase assigned: $rootDatabase")
                     setDatabaseInitialized(true)
                     Log.d("InitRootDB", "setDatabaseInitialized(true)")
+                    isConnecting = false
                 } catch (e: Exception) {
-                    Log.e("InitRootDBImpl", "Error connecting to database", e)
-                    throw e
+                    Log.e("InitRootDB", "Error connecting to database", e)
+                    setDatabaseInitialized(false, "Connection error: ${e.message}")
+                    isConnecting = false
+                    
+                    // Retry connection after a delay
+                    retryConnection()
                 }
             }
 
@@ -53,22 +70,92 @@ class InitRootDB @Inject constructor(
                 rootDatabase = null
                 setDatabaseInitialized(false)
                 Log.d("InitRootDB", "setDatabaseInitialized(false)")
+                isConnecting = false
+                
+                // Attempt to reconnect
+                retryConnection()
             }
         }
-        RootService.bind(intent, service)
-        Log.d("InitRootDB", "RootService.bind called")
+        
+        try {
+            RootService.bind(intent, serviceConnection!!)
+            Log.d("InitRootDB", "RootService.bind called")
+        } catch (e: Exception) {
+            Log.e("InitRootDB", "Exception during service binding", e)
+            setDatabaseInitialized(false, "Service binding exception: ${e.message}")
+            isConnecting = false
+            retryConnection()
+        }
+    }
+
+    private fun retryConnection() {
+        // Use a simple thread for retry to avoid complexity
+        Thread {
+            try {
+                Log.d("InitRootDB", "Retrying connection in 3 seconds...")
+                Thread.sleep(3000)
+                if (!_databaseInitializationStateFlow.value.isInitialized && !isConnecting) {
+                    Log.d("InitRootDB", "Attempting to reconnect...")
+                    initDB()
+                }
+            } catch (e: Exception) {
+                Log.e("InitRootDB", "Error during retry", e)
+            }
+        }.start()
     }
 
     fun getRootDatabase(): IPhixitFlagsService {
-        return checkNotNull(rootDatabase) { "DB not init" }
+        val database = rootDatabase
+        if (database != null) {
+            return database
+        } else {
+            val state = _databaseInitializationStateFlow.value
+            val errorMsg = if (state.error != null) {
+                "Database not initialized: ${state.error}"
+            } else {
+                "Database not initialized yet. Please wait for initialization to complete."
+            }
+            throw IllegalStateException(errorMsg)
+        }
+    }
+
+    suspend fun getRootDatabaseSafely(): IPhixitFlagsService? {
+        return try {
+            // Wait up to 10 seconds for database initialization
+            withTimeoutOrNull(10000) {
+                while (!_databaseInitializationStateFlow.value.isInitialized) {
+                    delay(100)
+                }
+                getRootDatabase()
+            }
+        } catch (e: Exception) {
+            Log.e("InitRootDB", "Error getting database safely", e)
+            null
+        }
     }
 
     suspend fun getDbVersion(): Int {
         return try {
-            getRootDatabase().getDbVersion()
+            val database = getRootDatabaseSafely()
+            database?.getDbVersion() ?: -1
         } catch (e: Exception) {
             Log.e("InitRootDB", "Failed to get DB version", e)
             -1
         }
+    }
+
+    fun cleanup() {
+        try {
+            serviceConnection?.let { 
+                RootService.unbind(it)
+                Log.d("InitRootDB", "Service unbound")
+            }
+        } catch (e: Exception) {
+            Log.e("InitRootDB", "Error during cleanup", e)
+        }
+        rootDatabase = null
+        serviceConnection = null
+        isConnecting = false
+        setDatabaseInitialized(false)
     }
 }

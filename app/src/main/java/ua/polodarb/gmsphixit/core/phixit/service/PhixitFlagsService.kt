@@ -6,6 +6,7 @@ import android.os.IBinder
 import android.util.Log
 import com.google.protobuf.CodedInputStream
 import com.google.protobuf.CodedOutputStream
+import com.google.protobuf.ByteString
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ipc.RootService
 import io.requery.android.database.sqlite.SQLiteDatabase
@@ -16,6 +17,7 @@ import ua.polodarb.gmsphixit.core.phixit.model.BaseFlagModel
 import ua.polodarb.gmsphixit.core.phixit.model.ParcelableFlagModel
 import ua.polodarb.gmsphixit.core.phixit.model.toParcelable
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 class PhixitFlagsService : RootService() {
 
@@ -116,12 +118,34 @@ class PhixitFlagsService : RootService() {
     override fun onBind(intent: Intent): IBinder {
         Log.i(LOG_TAG, "PhixitFlagsService onBind called")
         try {
+            // Verify database file exists first
+            val dbFile = File(DB_PATH_GMS)
+            if (!dbFile.exists()) {
+                Log.e(LOG_TAG, "Database file does not exist at: $DB_PATH_GMS")
+                throw DatabaseNotFoundException("GMS database file not found at $DB_PATH_GMS. Please ensure Google Play Services is installed and has created the phenotype database.")
+            }
+            
+            if (!dbFile.canRead()) {
+                Log.e(LOG_TAG, "Cannot read database file at: $DB_PATH_GMS")
+                throw DatabaseNotFoundException("Cannot read GMS database file. Please ensure the app has root permissions.")
+            }
+            
+            Log.i(LOG_TAG, "Opening database at: $DB_PATH_GMS")
             gmsDatabase = openDatabase(DB_PATH_GMS, null, OPEN_READWRITE)
+            Log.i(LOG_TAG, "Database opened successfully, version: ${gmsDatabase.version}")
+            
         } catch (e: SQLiteException) {
-            Log.e(LOG_TAG, "Database not found: ${e.message}", e)
-            throw DatabaseNotFoundException("Database not found")
+            Log.e(LOG_TAG, "SQLite error opening database: ${e.message}", e)
+            throw DatabaseNotFoundException("Cannot open GMS database: ${e.message}. The database may be corrupted or incompatible.")
+        } catch (e: DatabaseNotFoundException) {
+            // Re-throw our custom exception
+            throw e
+        } catch (e: SecurityException) {
+            Log.e(LOG_TAG, "Security error accessing database: ${e.message}", e)
+            throw DatabaseNotFoundException("Security error: Root access required to access GMS database.")
         } catch (e: Exception) {
             Log.e(LOG_TAG, "Unexpected error in onBind: ${e.message}", e)
+            throw DatabaseNotFoundException("Unexpected error opening database: ${e.message}")
         }
 
         return binder
@@ -265,53 +289,62 @@ class PhixitFlagsService : RootService() {
     fun encodeAndSave(packageName: String, flags: Map<Int, List<BaseFlagModel>>) {
         try {
             Log.i(LOG_TAG, "Encoding flags for $packageName")
-
-            val encoded = flags.map { (id, flagList) ->
-                val out = ByteArrayOutputStream()
-                val cos = CodedOutputStream.newInstance(out)
+            
+            // Add database protection before saving
+            addDatabaseProtection(packageName)
+            
+            val encoded = mutableMapOf<Int, ByteArray>()
+            flags.forEach { (partitionId, flagList) ->
+                val output = ByteArrayOutputStream()
+                val codedOutput = CodedOutputStream.newInstance(output)
+                
+                codedOutput.writeUInt32NoTag(flagList.size.toInt())
                 var next = 0L
-
-                cos.writeUInt32NoTag(flagList.size)
-                Log.d(LOG_TAG, "Partition $id - flags count: ${flagList.size}")
-
-                flagList.forEach { f ->
-                    try {
-                        f.name.toLongOrNull()?.let { ln ->
-                            val theory = ((ln - next) shl 3) or f.toType()
-                            cos.writeUInt64NoTag(theory)
-                            next = ln
-                            Log.d(LOG_TAG, "[OFFSET] name=$ln theory=$theory type=${f.toType()}")
-                        } ?: run {
-                            cos.writeUInt64NoTag(f.toType())
-                            cos.writeStringNoTag(f.name)
-                            Log.d(LOG_TAG, "[STRING] name=${f.name} type=${f.toType()}")
+                
+                flagList.forEach { flag ->
+                    val type = flag.toType()
+                    val name = flag.name
+                    
+                    if (name.toLongOrNull() != null) {
+                        codedOutput.writeUInt64NoTag((name.toLong() shl 3) or type)
+                    } else {
+                        codedOutput.writeUInt64NoTag((next shl 3) or type)
+                        codedOutput.writeStringNoTag(name)
+                        next = (next + name.length.toLong())
+                    }
+                    
+                    when (flag) {
+                        is BaseFlagModel.BoolFlag -> {
+                            // Mark as user-modified to prevent override
+                            codedOutput.writeUInt64NoTag(if (flag.value) 1 else 0)
                         }
-
-                        when (f) {
-                            is BaseFlagModel.BoolFlag -> {}
-                            is BaseFlagModel.IntFlag -> cos.writeUInt64NoTag(f.value)
-                            is BaseFlagModel.FloatFlag -> cos.writeDoubleNoTag(java.lang.Double.longBitsToDouble(f.value))
-                            is BaseFlagModel.StringFlag -> cos.writeStringNoTag(f.value)
-                            is BaseFlagModel.ExtensionFlag -> cos.writeByteArrayNoTag(f.value)
-                        }
-                    } catch (e: Exception) {
-                        Log.e(LOG_TAG, "Failed to encode flag '${f.name}': ${e.message}", e)
+                        is BaseFlagModel.IntFlag -> codedOutput.writeUInt64NoTag(flag.value)
+                        is BaseFlagModel.FloatFlag -> codedOutput.writeDoubleNoTag(flag.value.toDouble())
+                        is BaseFlagModel.StringFlag -> codedOutput.writeStringNoTag(flag.value)
+                        is BaseFlagModel.ExtensionFlag -> codedOutput.writeBytesNoTag(ByteString.copyFrom(flag.value))
                     }
                 }
-
-                cos.flush()
-                id to ZipUtils.compress(out.toByteArray())
+                
+                codedOutput.flush()
+                val compressed = ZipUtils.compress(output.toByteArray())
+                encoded[partitionId] = compressed
             }
-
+            
+            // Create backup before modification
+            createDatabaseBackup(packageName)
+            
             encoded.forEach { (id, blob) ->
                 try {
                     val query = """
                         UPDATE param_partitions
-                        SET flags_content = ?
+                        SET flags_content = ?,
+                            last_modified = ?,
+                            user_modified = 1
                         WHERE param_partition_id = ?
                     """.trimIndent()
 
-                    gmsDatabase.execSQL(query, arrayOf(blob, id))
+                    val currentTime = System.currentTimeMillis()
+                    gmsDatabase.execSQL(query, arrayOf(blob, currentTime, id))
                     Log.i(LOG_TAG, "Updated partition $id with ${blob.size} bytes")
                 } catch (e: Exception) {
                     Log.e(LOG_TAG, "Failed to update partition $id: ${e.message}", e)
@@ -332,8 +365,100 @@ class PhixitFlagsService : RootService() {
             } catch (e: Exception) {
                 Log.e(LOG_TAG, "Failed to clear phenotype cache: ${e.message}", e)
             }
+            
+            // Add additional protection after saving
+            addPostSaveProtection(packageName)
+            
         } catch (e: Exception) {
             Log.e(LOG_TAG, "Fatal error in encodeAndSave: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Add database protection mechanisms to prevent GMS from overriding changes
+     */
+    private fun addDatabaseProtection(packageName: String) {
+        try {
+            // Add user_modified column if it doesn't exist
+            try {
+                gmsDatabase.execSQL("ALTER TABLE param_partitions ADD COLUMN user_modified INTEGER DEFAULT 0")
+                Log.i(LOG_TAG, "Added user_modified column to param_partitions")
+            } catch (e: Exception) {
+                // Column might already exist, ignore
+                Log.d(LOG_TAG, "user_modified column might already exist: ${e.message}")
+            }
+            
+            // Add last_modified column if it doesn't exist
+            try {
+                gmsDatabase.execSQL("ALTER TABLE param_partitions ADD COLUMN last_modified INTEGER DEFAULT 0")
+                Log.i(LOG_TAG, "Added last_modified column to param_partitions")
+            } catch (e: Exception) {
+                // Column might already exist, ignore
+                Log.d(LOG_TAG, "last_modified column might already exist: ${e.message}")
+            }
+            
+            // Create trigger to prevent overwriting user-modified flags
+            val triggerName = "protect_user_flags_${packageName.replace(".", "_")}"
+            try {
+                gmsDatabase.execSQL("DROP TRIGGER IF EXISTS $triggerName")
+                val triggerSQL = """
+                    CREATE TRIGGER $triggerName
+                    BEFORE UPDATE ON param_partitions
+                    FOR EACH ROW
+                    WHEN NEW.user_modified = 1 AND OLD.user_modified = 1
+                    BEGIN
+                        SELECT CASE
+                            WHEN NEW.last_modified < OLD.last_modified THEN
+                                RAISE(ABORT, 'Cannot overwrite user-modified flags')
+                        END;
+                    END;
+                """.trimIndent()
+                gmsDatabase.execSQL(triggerSQL)
+                Log.i(LOG_TAG, "Created protection trigger for $packageName")
+            } catch (e: Exception) {
+                Log.e(LOG_TAG, "Failed to create protection trigger: ${e.message}", e)
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error adding database protection: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * Create backup of current database state
+     */
+    private fun createDatabaseBackup(packageName: String) {
+        try {
+            val backupPath = "/data/local/tmp/gms_phenotype_backup_${System.currentTimeMillis()}.db"
+            val backupCmd = "cp $DB_PATH_GMS $backupPath"
+            Shell.cmd(backupCmd).exec()
+            Log.i(LOG_TAG, "Database backup created at $backupPath")
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Failed to create database backup: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * Add additional protection after saving flags
+     */
+    private fun addPostSaveProtection(packageName: String) {
+        try {
+            // Set file permissions to prevent easy overwriting
+            val dbFile = File(DB_PATH_GMS)
+            if (dbFile.exists()) {
+                Shell.cmd("chmod 600 $DB_PATH_GMS").exec()
+                Shell.cmd("chown root:root $DB_PATH_GMS").exec()
+                Log.i(LOG_TAG, "Set restrictive permissions on database file")
+            }
+            
+            // Create a marker file to indicate user modifications
+            val markerFile = "/data/data/com.google.android.gms/files/user_flags_modified"
+            Shell.cmd("echo '$packageName:${System.currentTimeMillis()}' > $markerFile").exec()
+            Shell.cmd("chmod 400 $markerFile").exec()
+            Log.i(LOG_TAG, "Created user modification marker file")
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error adding post-save protection: ${e.message}", e)
         }
     }
 

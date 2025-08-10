@@ -11,7 +11,7 @@
     <!-- Crash Screen -->
     <string name="crash_title">Error!</string>
     <string name="crash_advice">Please restart the application.</string>
-    <string name="crash_msg">Unfortunately, a service error occurred and access to the GMS database is impossible.</string>
+    <string name="crash_msg">Unfortunately, a service error occurred and access to the GMS database is impossible. This may be due to: 1) Missing root access, 2) GMS database not found, or 3) Database permissions issue.</string>
     <string name="crash_report">Send report</string>
     <string name="crash_report_subject" translatable="false">"GMS Phixit has crashed!"</string>
     <string name="crash_report_failed">Restart app</string>

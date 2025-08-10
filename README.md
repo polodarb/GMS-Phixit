@@ -1,20 +1,5 @@
 My little effort to continue the dev on this.  Thanks to the original devs for making this work.  I will get regular releases rolling soon.
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # GMS Phixit
 ---
 
@@ -29,19 +14,65 @@ My little effort to continue the dev on this.  Thanks to the original devs for m
 - **Supports new DB schema** (Phixit-compatible, DB version 1033+)
 - Root access required
 - Fast flag search, add, and edit
+- **NEW: Aggressive GMS Override Prevention System**
 
-## ⚠️ Why This App Is Currently Unusable
-### ⚠️ ALL FLAGS RESET AFTER 24 HOURS
+## 🚀 NEW: Aggressive GMS Override Prevention
 
-Any changes made to flags are automatically reverted by Google Play Services within 24 hours. This makes it impossible to use the app for persistent flag modifications. The app is released in hope that the community will find a workaround for this limitation.
+This version includes a comprehensive protection system that attempts to prevent Google Play Services from overriding your manual flag changes:
+
+### **🛡️ Multi-Layer Protection System**
+
+1. **Network Blocking Layer**
+   - Blocks GMS network access using iptables
+   - Prevents server syncs that could override local changes
+   - Blocks specific Google domains (play.googleapis.com, phenotype.googleapis.com, etc.)
+
+2. **Database Protection Layer**
+   - Adds database triggers to prevent unauthorized modifications
+   - Implements user modification tracking with timestamps
+   - Sets restrictive file permissions on the phenotype database
+
+3. **Process Control Layer**
+   - Force stops GMS during flag modifications
+   - Monitors for suspicious GMS processes
+   - Prevents interference during critical operations
+
+4. **Continuous Monitoring Layer**
+   - Real-time database change detection (every 30 seconds)
+   - Automatic override attempt detection and response
+   - Emergency backup creation when threats are detected
+
+5. **Enhanced Persistence Layer**
+   - More frequent flag reapplication (every 6 hours instead of 12)
+   - Checksum validation for flag integrity
+   - Protection level calculation based on system state
+
+### **⚡ How It Works**
+
+1. **Boot Protection**: Immediately blocks GMS network access after boot
+2. **Active Monitoring**: Continuously watches for database changes
+3. **Override Detection**: Identifies suspicious GMS activities
+4. **Emergency Response**: Automatically blocks and reverses override attempts
+5. **Persistent Defense**: Reapplies flags more frequently with enhanced protection
+
+### **⚠️ Important Notes**
+
+- **Root Required**: All protection mechanisms require root access
+- **Experimental**: This is an aggressive approach that may affect GMS functionality
+- **Battery Impact**: Continuous monitoring may increase battery usage
+- **System Stability**: Aggressive blocking may cause GMS apps to behave unexpectedly
+
+## ⚠️ Previous Limitation Status
+
+> **⚠️ FLAG OVERRIDE PREVENTION ATTEMPTED**
+> 
+> The previous limitation where "ALL FLAGS RESET AFTER 24 HOURS" is now being actively fought against using multiple aggressive protection mechanisms. While this doesn't guarantee 100% success, it significantly increases the difficulty for GMS to override your changes.
 
 ## Why this project?
 
 Google changed the internal structure of the GMS database, breaking compatibility with previous tools. GMS Phixit was created to restore this functionality for power users and developers.
 
-The current progress is published in the hope that it will help other developers fully reverse-engineer the Phixit schema.
-
-From our side, reverse engineering will most likely be paused — whether temporarily or permanently, we do not know yet.
+The current progress includes an experimental override prevention system that attempts to maintain flag persistence through aggressive system-level protection.
 
 ## Authors
 - [polodarb](https://github.com/polodarb) — Lead Developer

@@ -3,6 +3,7 @@ package ua.polodarb.gmsphixit.presentation.feature.packagePicker
 import android.app.Application
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -49,6 +50,11 @@ class PackagePickerViewModel @Inject constructor(
                     loadPackages()
                 } else {
                     state = state.copy(isLoading = true)
+                    if (dbState.error != null) {
+                        Log.e("PackagePickerViewModel", "Database initialization error: ${dbState.error}")
+                        // Keep trying to load packages even if there was an error
+                        // The retry mechanism in InitRootDB will handle reconnection
+                    }
                 }
             }
         }
@@ -98,7 +104,12 @@ class PackagePickerViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             state = state.copy(isLoading = true)
             try {
-                val phixitService = rootDB.getRootDatabase()
+                val phixitService = rootDB.getRootDatabaseSafely()
+                if (phixitService == null) {
+                    state = state.copy(isLoading = false)
+                    throw RuntimeException("Database service is not available. Please ensure root access is granted and the database is accessible.")
+                }
+                
                 val allPackages = withTimeout(20.seconds) {
                     phixitService.getAllConfigPackages()
                 }

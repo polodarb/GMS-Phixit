@@ -34,7 +34,17 @@ class FlagsChangerViewModel @Inject constructor(
         state = state.copy(isLoading = true, error = null)
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val phixitService = rootDB.getRootDatabase()
+                val phixitService = rootDB.getRootDatabaseSafely()
+                if (phixitService == null) {
+                    launch(Dispatchers.Main) {
+                        state = state.copy(
+                            isLoading = false,
+                            error = "Database service is not available. Please ensure root access is granted."
+                        )
+                    }
+                    return@launch
+                }
+                
                 val flags = phixitService.getBoolFlags(packageName).distinctBy { it.name }
                 launch(Dispatchers.Main) {
                     state = state.copy(
@@ -90,7 +100,20 @@ class FlagsChangerViewModel @Inject constructor(
         filterFlags()
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                rootDB.getRootDatabase().updateFlag(currentPackageName, flagName, newValue)
+                val phixitService = rootDB.getRootDatabaseSafely()
+                if (phixitService == null) {
+                    launch(Dispatchers.Main) {
+                        val rolledBack = state.flags.map {
+                            if (it.name == flagName && it is ParcelableBoolFlag) it.copy(value = oldValue)
+                            else it
+                        }.distinctBy { it.name }
+                        state = state.copy(flags = rolledBack, error = "Database service not available")
+                        filterFlags()
+                    }
+                    return@launch
+                }
+                
+                phixitService.updateFlag(currentPackageName, flagName, newValue)
                 // persist change for reapply
                 PersistedFlagsRepository.saveFlag(getApplication(), currentPackageName, flagName, newValue)
             } catch (e: Exception) {
@@ -109,7 +132,14 @@ class FlagsChangerViewModel @Inject constructor(
     fun addFlag(flagName: String, flagValue: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val phixitService = rootDB.getRootDatabase()
+                val phixitService = rootDB.getRootDatabaseSafely()
+                if (phixitService == null) {
+                    launch(Dispatchers.Main) {
+                        state = state.copy(error = "Database service not available")
+                    }
+                    return@launch
+                }
+                
                 phixitService.addBoolFlag(currentPackageName, flagName, flagValue)
                 // save for future reapply
                 PersistedFlagsRepository.saveFlag(getApplication(), currentPackageName, flagName, flagValue)
