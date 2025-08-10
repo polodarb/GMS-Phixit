@@ -25,6 +25,20 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Ensure Gradle Wrapper exists
+        run: |
+          if [ ! -f ./gradlew ] || [ ! -d ./gradle/wrapper ]; then
+            echo "Gradle wrapper not found, generating with gradle (if available) or downloading..."
+            if command -v gradle > /dev/null; then
+              gradle wrapper
+            else
+              mkdir -p gradle/wrapper
+              curl -sLo gradle/wrapper/gradle-wrapper.jar https://services.gradle.org/distributions/gradle-7.6.4-bin.zip
+              curl -sLo gradle/wrapper/gradle-wrapper.properties https://raw.githubusercontent.com/gradle/gradle/master/gradle/wrapper/gradle-wrapper.properties
+              chmod +x gradlew
+            fi
+          fi
+
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
