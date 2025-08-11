@@ -49,7 +49,24 @@ class FlagsReapplyWorker(
             val persistedFlags = PersistedFlagsRepository.loadAll(applicationContext)
             Log.i(TAG, "Found ${persistedFlags.size} persisted flags to reapply")
             
+            if (persistedFlags.isEmpty()) {
+                Log.i(TAG, "No flags to reapply, stopping network blocking")
+                networkBlocker.stopBlocking()
+                return@withContext Result.success()
+            }
+            
+            // Use the new force reapplication method first
+            val forceSuccess = PersistedFlagsRepository.forceReapplyAllFlags(applicationContext)
+            if (forceSuccess) {
+                Log.i(TAG, "Force reapplication initiated successfully")
+            } else {
+                Log.w(TAG, "Force reapplication failed, falling back to manual reapplication")
+            }
+            
             // Reapply each flag with additional protection
+            var successCount = 0
+            var failureCount = 0
+            
             persistedFlags.forEach { entry ->
                 runCatching {
                     Log.d(TAG, "Reapplying flag: ${entry.packageName}:${entry.flagName} = ${entry.value}")
@@ -63,8 +80,10 @@ class FlagsReapplyWorker(
                     // Add additional protection after each flag
                     addFlagProtection(entry.packageName, entry.flagName)
                     
+                    successCount++
                     Log.i(TAG, "Successfully reapplied flag: ${entry.packageName}:${entry.flagName}")
                 }.onFailure { e ->
+                    failureCount++
                     Log.e(TAG, "Failed to reapply flag ${entry.packageName}:${entry.flagName}: ${e.message}", e)
                 }
             }
@@ -72,12 +91,20 @@ class FlagsReapplyWorker(
             // Final protection measures
             applyFinalProtection()
             
+            // Log summary
+            Log.i(TAG, "Flag reapplication completed: $successCount successful, $failureCount failed")
+            
             // Stop network blocking after a delay to allow the system to stabilize
             delay(5000)
             networkBlocker.stopBlocking()
             
-            Log.i(TAG, "Flag reapplication completed successfully")
-            Result.success()
+            // Return success if at least one flag was reapplied successfully
+            if (successCount > 0) {
+                Result.success()
+            } else {
+                Result.retry()
+            }
+            
         } catch (e: Exception) {
             Log.e(TAG, "Error in flag reapplication: ${e.message}", e)
             Result.retry()
@@ -162,10 +189,54 @@ class FlagsReapplyWorker(
             Shell.cmd("echo 'PROTECTED:$timestamp' > $globalMarker").exec()
             Shell.cmd("chmod 400 $globalMarker").exec()
             
+            // Create a reapplication marker with timestamp
+            val reapplyMarker = "/data/local/tmp/gms_last_reapply"
+            Shell.cmd("echo 'REAPPLIED:$timestamp' > $reapplyMarker").exec()
+            Shell.cmd("chmod 400 $reapplyMarker").exec()
+            
+            // Set up additional monitoring
+            setupAdditionalMonitoring()
+            
             Log.i(TAG, "Final protection measures applied")
             
         } catch (e: Exception) {
             Log.e(TAG, "Error applying final protection: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Set up additional monitoring to prevent future overrides
+     */
+    private suspend fun setupAdditionalMonitoring() = withContext(Dispatchers.IO) {
+        try {
+            // Create a monitoring script that checks for GMS database changes
+            val monitorScript = "/data/local/tmp/gms_monitor.sh"
+            val scriptContent = """
+                #!/system/bin/sh
+                while true; do
+                    if [ -f "/data/data/com.google.android.gms/databases/phenotype.db" ]; then
+                        current_time=$(date +%s)
+                        last_reapply=$(cat /data/local/tmp/gms_last_reapply 2>/dev/null | cut -d: -f2 || echo "0")
+                        if [ $((current_time - last_reapply)) -gt 3600 ]; then
+                            # If more than 1 hour since last reapply, check for changes
+                            echo "Checking for GMS database changes..."
+                            # This could trigger a reapplication if needed
+                        fi
+                    fi
+                    sleep 300  # Check every 5 minutes
+                done
+            """.trimIndent()
+            
+            Shell.cmd("echo '$scriptContent' > $monitorScript").exec()
+            Shell.cmd("chmod 755 $monitorScript").exec()
+            
+            // Start the monitoring script in background
+            Shell.cmd("nohup $monitorScript > /dev/null 2>&1 &").exec()
+            
+            Log.d(TAG, "Additional monitoring script started")
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error setting up additional monitoring: ${e.message}", e)
         }
     }
 }

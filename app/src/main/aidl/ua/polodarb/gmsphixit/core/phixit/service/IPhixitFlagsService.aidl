@@ -13,4 +13,10 @@ interface IPhixitFlagsService {
     List<String> getAllConfigPackages();
 
     int getDbVersion();
+    
+    // New method to rescan database schema for features
+    boolean rescanDatabaseSchema();
+    
+    // Method to get enhanced package discovery with feature counts
+    List<String> getEnhancedConfigPackages();
 }

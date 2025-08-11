@@ -7,6 +7,14 @@ abstract class ParcelableFlagModel : Parcelable {
     abstract val name: String
     abstract val value: Any
 
+    /**
+     * Returns a human-readable display name for this flag.
+     * This is either a decoded descriptive name or the original flag name.
+     */
+    fun getDisplayName(packageName: String? = null): String {
+        return ua.polodarb.gmsphixit.core.decoder.GMSFlagDecoder.decodeFlag(name, packageName)
+    }
+
     override fun describeContents(): Int = 0
 
     override fun writeToParcel(dest: Parcel, flags: Int) {

@@ -177,6 +177,7 @@ fun FlagsChangerScreen(
                                 ) { flag ->
                                     FlagItem(
                                         flag = flag,
+                                        packageName = packageName,
                                         onToggle = { newValue ->
                                             viewModel.updateFlag(flag.name, newValue)
                                         }
@@ -210,10 +211,14 @@ fun FlagsChangerScreen(
 @Composable
 private fun FlagItem(
     flag: ParcelableFlagModel,
+    packageName: String = "",
     onToggle: (Boolean) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val checked = (flag.value as? Boolean) == true
+    val displayName = flag.getDisplayName(packageName)
+    val isDecoded = displayName != flag.name
+    
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -226,15 +231,43 @@ private fun FlagItem(
                 .fillMaxWidth()
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(Modifier.weight(1f)) {
+                // Show the descriptive name as primary text
                 Text(
-                    text = flag.name,
+                    text = displayName,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
+                
+                // If decoded, show the original flag ID as secondary text
+                if (isDecoded) {
+                    Text(
+                        text = "Flag ID: ${flag.name}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
             }
+            
+            // Add a small indicator if the flag was decoded
+            if (isDecoded) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier.padding(end = 8.dp)
+                ) {
+                    Text(
+                        text = "🔍",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            
             Switch(
                 checked = checked,
                 onCheckedChange = {

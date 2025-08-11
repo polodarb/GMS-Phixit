@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
+import androidx.compose.ui.graphics.Color
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -115,7 +116,15 @@ fun SettingsScreen(
                 }
 
                 val dbVersion = viewModel.dbVersion.collectAsState().value
-                if (dbVersion != null && dbVersion > 0) {
+                val packageCount = viewModel.packageCount.collectAsState().value
+                val isRescanning = viewModel.isRescanning.collectAsState().value
+                val rescanResult = viewModel.rescanResult.collectAsState().value
+                val isReapplying = viewModel.isReapplying.collectAsState().value
+                val reapplyResult = viewModel.reapplyResult.collectAsState().value
+                val protectionStatus = viewModel.protectionStatus.collectAsState().value
+                val persistedFlagsCount = viewModel.persistedFlagsCount.collectAsState().value
+                
+                if (dbVersion > 0) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
@@ -149,6 +158,216 @@ fun SettingsScreen(
                         }
                     }
                 }
+
+                // Feature Flag Decoder Statistics
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp)
+                    ) {
+                        Text(
+                            text = "🔍 Flag Decoder",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        
+                        val decoderStats = ua.polodarb.gmsphixit.core.decoder.GMSFlagDecoder.getDecoderStats()
+                        
+                        Text(
+                            text = "${decoderStats.totalMappings} known flag mappings",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                        
+                        Text(
+                            text = "${decoderStats.categories} feature categories",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        
+                        Text(
+                            text = "Converts numeric flag IDs to human-readable descriptions",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+
+                // Database Status section
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        Text(
+                            text = "🗄️ Database Status",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Database Version:")
+                            Text(
+                                text = dbVersion.toString(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Discovered Packages:")
+                            Text(
+                                text = packageCount?.toString() ?: "Unknown",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        Button(
+                            onClick = { viewModel.rescanDatabaseSchema() },
+                            enabled = !isRescanning,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (isRescanning) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text("🔄 Rescan Database Schema")
+                        }
+                        
+                        rescanResult?.let { result ->
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = result,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (result.startsWith("✅")) Color.Green else Color.Red
+                            )
+                            Row {
+                                Spacer(modifier = Modifier.weight(1f))
+                                TextButton(onClick = { viewModel.clearRescanResult() }) {
+                                    Text("Dismiss")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Flag Protection section
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        Text(
+                            text = "🛡️ Flag Protection",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Protection Status:")
+                            Text(
+                                text = protectionStatus,
+                                color = when {
+                                    protectionStatus.startsWith("✅") -> Color.Green
+                                    protectionStatus.startsWith("⚠️") -> Color(0xFFFF8C00) // Orange
+                                    protectionStatus.startsWith("❌") -> Color.Red
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                        
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Persisted Flags:")
+                            Text(
+                                text = persistedFlagsCount.toString(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        Button(
+                            onClick = { viewModel.reapplyAllFlags() },
+                            enabled = !isReapplying && persistedFlagsCount > 0,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        ) {
+                            if (isReapplying) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text("🔒 Reapply All Flags")
+                        }
+                        
+                        reapplyResult?.let { result ->
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = result,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (result.startsWith("✅")) Color.Green else Color.Red
+                            )
+                            Row {
+                                Spacer(modifier = Modifier.weight(1f))
+                                TextButton(onClick = { viewModel.clearReapplyResult() }) {
+                                    Text("Dismiss")
+                                }
+                            }
+                        }
+                        
+                        Spacer(modifier = Modifier.height(8.dp))
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.refreshStatus() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("🔄 Refresh Status")
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Spacer(modifier = Modifier.height(4.dp))
 

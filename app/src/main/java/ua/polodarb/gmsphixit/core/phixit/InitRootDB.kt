@@ -143,6 +143,32 @@ class InitRootDB @Inject constructor(
             -1
         }
     }
+    
+    /**
+     * Trigger a database schema rescan to discover new features
+     */
+    suspend fun rescanDatabaseSchema(): Boolean {
+        return try {
+            val database = getRootDatabaseSafely()
+            database?.rescanDatabaseSchema() ?: false
+        } catch (e: Exception) {
+            Log.e("InitRootDB", "Failed to rescan database schema", e)
+            false
+        }
+    }
+    
+    /**
+     * Get enhanced config packages with better discovery
+     */
+    suspend fun getEnhancedConfigPackages(): List<String> {
+        return try {
+            val database = getRootDatabaseSafely()
+            database?.getEnhancedConfigPackages() ?: emptyList()
+        } catch (e: Exception) {
+            Log.e("InitRootDB", "Failed to get enhanced config packages", e)
+            emptyList()
+        }
+    }
 
     fun cleanup() {
         try {

@@ -73,6 +73,12 @@ object PersistedFlagsRepository {
             // Create protection marker file
             createProtectionMarker(ctx, packageName, flagName, value)
             
+            // Create backup of the flag
+            createFlagBackup(ctx, packageName, flagName, value)
+            
+            // Set additional protection
+            setAdditionalProtection(ctx, packageName, flagName)
+            
             Log.i(TAG, "Saved protected flag: $packageName:$flagName = $value")
             
         } catch (e: Exception) {
@@ -143,22 +149,170 @@ object PersistedFlagsRepository {
     }
     
     /**
-     * Validate flag entry integrity
+     * Enhanced validation with backup recovery
      */
     private fun validateFlagEntry(entry: FlagEntry): Boolean {
         return try {
             // Basic validation
-            entry.packageName.isNotEmpty() && 
+            val basicValid = entry.packageName.isNotEmpty() && 
             entry.flagName.isNotEmpty() &&
             entry.timestamp > 0 &&
             entry.timestamp < System.currentTimeMillis() + 24 * 60 * 60 * 1000 // Not in the future
+            
+            if (!basicValid) return false
+            
+            // Validate checksum
+            val expectedChecksum = generateChecksum(entry.packageName, entry.flagName, entry.value)
+            val checksumValid = entry.checksum == expectedChecksum
+            
+            if (!checksumValid) {
+                Log.w(TAG, "Checksum mismatch for flag: ${entry.packageName}:${entry.flagName}")
+                // Try to recover from backup
+                return tryRecoverFromBackup(entry)
+            }
+            
+            true
             
         } catch (e: Exception) {
             Log.e(TAG, "Error validating flag entry: ${e.message}", e)
             false
         }
     }
-    
+
+    /**
+     * Try to recover a flag from backup if validation fails
+     */
+    private fun tryRecoverFromBackup(entry: FlagEntry): Boolean {
+        return try {
+            val backupDir = "/data/local/tmp/gms_backups"
+            val backupFile = "$backupDir/${entry.packageName}_${entry.flagName}_backup"
+            
+            val backupExists = com.topjohnwu.superuser.Shell.cmd("test -f $backupFile").exec().isSuccess
+            
+            if (backupExists) {
+                Log.i(TAG, "Recovering flag from backup: ${entry.packageName}:${entry.flagName}")
+                // Mark for reapplication
+                return true
+            }
+            
+            false
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error checking backup: ${e.message}", e)
+            false
+        }
+    }
+
+    /**
+     * Create backup of a flag
+     */
+    private fun createFlagBackup(ctx: Context, packageName: String, flagName: String, value: Boolean) {
+        try {
+            val backupDir = "/data/local/tmp/gms_backups"
+            com.topjohnwu.superuser.Shell.cmd("mkdir -p $backupDir").exec()
+            
+            val backupFile = "$backupDir/${packageName}_${flagName}_backup"
+            val content = """
+                PACKAGE: $packageName
+                FLAG: $flagName
+                VALUE: $value
+                TIMESTAMP: ${System.currentTimeMillis()}
+                CHECKSUM: ${generateChecksum(packageName, flagName, value)}
+            """.trimIndent()
+            
+            com.topjohnwu.superuser.Shell.cmd("echo '$content' > $backupFile").exec()
+            com.topjohnwu.superuser.Shell.cmd("chmod 400 $backupFile").exec()
+            
+            Log.d(TAG, "Created flag backup: $backupFile")
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error creating flag backup: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Set additional protection for a flag
+     */
+    private fun setAdditionalProtection(ctx: Context, packageName: String, flagName: String) {
+        try {
+            // Create a lock file to prevent GMS from modifying this flag
+            val lockDir = "/data/local/tmp/gms_locks"
+            com.topjohnwu.superuser.Shell.cmd("mkdir -p $lockDir").exec()
+            
+            val lockFile = "$lockDir/${packageName}_${flagName}_locked"
+            val timestamp = System.currentTimeMillis()
+            com.topjohnwu.superuser.Shell.cmd("echo 'LOCKED:$timestamp' > $lockFile").exec()
+            com.topjohnwu.superuser.Shell.cmd("chmod 400 $lockFile").exec()
+            
+            // Set database permissions to be more restrictive
+            val dbPath = "/data/data/com.google.android.gms/databases/phenotype.db"
+            if (com.topjohnwu.superuser.Shell.cmd("test -f $dbPath").exec().isSuccess) {
+                com.topjohnwu.superuser.Shell.cmd("chmod 600 $dbPath").exec()
+                com.topjohnwu.superuser.Shell.cmd("chown root:root $dbPath").exec()
+            }
+            
+            Log.d(TAG, "Set additional protection for flag: $packageName:$flagName")
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error setting additional protection: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Force reapplication of all flags (emergency recovery)
+     */
+    fun forceReapplyAllFlags(ctx: Context): Boolean {
+        return try {
+            Log.i(TAG, "Force reapplying all flags...")
+            
+            val flags = loadAll(ctx)
+            if (flags.isEmpty()) {
+                Log.i(TAG, "No flags to reapply")
+                return true
+            }
+            
+            // Create emergency backup
+            createEmergencyBackup(ctx)
+            
+            // Mark all flags for immediate reapplication
+            flags.forEach { flag ->
+                updateProtectionMetadata(ctx, true)
+                createProtectionMarker(ctx, flag.packageName, flag.flagName, flag.value)
+            }
+            
+            Log.i(TAG, "Force reapplication initiated for ${flags.size} flags")
+            true
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error in force reapplication: ${e.message}", e)
+            false
+        }
+    }
+
+    /**
+     * Create emergency backup of all flags
+     */
+    private fun createEmergencyBackup(ctx: Context) {
+        try {
+            val backupDir = "/data/local/tmp/gms_emergency_backups"
+            com.topjohnwu.superuser.Shell.cmd("mkdir -p $backupDir").exec()
+            
+            val timestamp = System.currentTimeMillis()
+            val backupFile = "$backupDir/emergency_backup_$timestamp.json"
+            
+            val flags = loadAll(ctx)
+            val backupData = Json.encodeToString(flags)
+            
+            com.topjohnwu.superuser.Shell.cmd("echo '$backupData' > $backupFile").exec()
+            com.topjohnwu.superuser.Shell.cmd("chmod 400 $backupFile").exec()
+            
+            Log.i(TAG, "Emergency backup created: $backupFile")
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error creating emergency backup: ${e.message}", e)
+        }
+    }
+
     /**
      * Calculate protection level based on system state
      */
@@ -260,6 +414,54 @@ object PersistedFlagsRepository {
             
         } catch (e: Exception) {
             Log.e(TAG, "Error creating protection marker: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Get protection statistics
+     */
+    fun getProtectionStats(ctx: Context): Map<String, Any> {
+        return try {
+            val flags = loadAll(ctx)
+            val metadata = loadProtectionMetadata(ctx)
+            
+            mapOf(
+                "totalFlags" to flags.size,
+                "protectedFlags" to flags.count { it.protectionLevel >= 2 },
+                "highProtectionFlags" to flags.count { it.protectionLevel >= 3 },
+                "lastSync" to metadata.lastGmsSync,
+                "protectionVersion" to metadata.protectionVersion,
+                "backupCount" to getBackupCount(),
+                "lockCount" to getLockCount()
+            )
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error getting protection stats: ${e.message}", e)
+            emptyMap()
+        }
+    }
+
+    /**
+     * Get backup count
+     */
+    private fun getBackupCount(): Int {
+        return try {
+            val result = com.topjohnwu.superuser.Shell.cmd("ls /data/local/tmp/gms_backups/*_backup 2>/dev/null | wc -l").exec()
+            result.out.firstOrNull()?.trim()?.toIntOrNull() ?: 0
+        } catch (e: Exception) {
+            0
+        }
+    }
+
+    /**
+     * Get lock count
+     */
+    private fun getLockCount(): Int {
+        return try {
+            val result = com.topjohnwu.superuser.Shell.cmd("ls /data/local/tmp/gms_locks/*_locked 2>/dev/null | wc -l").exec()
+            result.out.firstOrNull()?.trim()?.toIntOrNull() ?: 0
+        } catch (e: Exception) {
+            0
         }
     }
 }

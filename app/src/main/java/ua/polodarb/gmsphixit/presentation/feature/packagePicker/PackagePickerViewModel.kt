@@ -111,7 +111,7 @@ class PackagePickerViewModel @Inject constructor(
                 }
                 
                 val allPackages = withTimeout(20.seconds) {
-                    phixitService.getAllConfigPackages()
+                    phixitService.getEnhancedConfigPackages()
                 }
                 val pm = getApplication<Application>().packageManager
                 val allPackagesInfo = pm.getInstalledPackages(PackageManager.GET_META_DATA)

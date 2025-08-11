@@ -80,7 +80,12 @@ class FlagsChangerViewModel @Inject constructor(
         val filtered = if (query.isBlank()) {
             state.flags
         } else {
-            state.flags.filter { it.name.contains(query, ignoreCase = true) }
+            state.flags.filter { flag ->
+                // Search in both original name and decoded display name
+                val originalName = flag.name.lowercase()
+                val displayName = flag.getDisplayName(currentPackageName).lowercase()
+                originalName.contains(query) || displayName.contains(query)
+            }
         }
         val sorted = filtered.sortedWith(compareByDescending<ParcelableFlagModel> {
             it.name.toIntOrNull()

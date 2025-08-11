@@ -134,7 +134,7 @@ class GMSOverrideDetector(private val context: Context) {
     }
     
     /**
-     * Determine if a database change is likely an override attempt
+     * Enhanced override attempt detection with more aggressive monitoring
      */
     private fun isOverrideAttempt(newHash: String, newSize: Long): Boolean {
         return try {
@@ -150,9 +150,25 @@ class GMSOverrideDetector(private val context: Context) {
             // Check if any of our protected flags might be affected
             val flagsAtRisk = checkFlagsAtRisk()
             
-            Log.d(TAG, "Override analysis - GMS running: $gmsRunning, Network active: $duringGMSActivity, Size change: $suspiciousSizeChange, Flags at risk: $flagsAtRisk")
+            // Check if we have recent protection markers
+            val hasRecentProtection = checkRecentProtection()
             
-            duringGMSActivity && (suspiciousSizeChange || flagsAtRisk)
+            // Check if the change pattern matches known GMS override patterns
+            val matchesOverridePattern = checkOverridePattern(newHash, newSize)
+            
+            Log.d(TAG, "Override analysis - GMS running: $gmsRunning, Network active: $duringGMSActivity, Size change: $suspiciousSizeChange, Flags at risk: $flagsAtRisk, Recent protection: $hasRecentProtection, Override pattern: $matchesOverridePattern")
+            
+            // More aggressive detection: consider it an override if multiple conditions are met
+            val overrideScore = listOf(
+                duringGMSActivity,
+                suspiciousSizeChange,
+                flagsAtRisk,
+                !hasRecentProtection,
+                matchesOverridePattern
+            ).count { it }
+            
+            // Require at least 3 conditions to be true for override detection
+            overrideScore >= 3
             
         } catch (e: Exception) {
             Log.e(TAG, "Error analyzing override attempt: ${e.message}", e)
@@ -274,9 +290,24 @@ class GMSOverrideDetector(private val context: Context) {
      */
     private suspend fun reapplyProtectedFlags() = withContext(Dispatchers.IO) {
         try {
-            // This would typically call the flag reapplication service
-            // For now, we'll just log the action
-            Log.i(TAG, "Reapplying protected flags after override attempt")
+            // Use the new force reapplication method
+            val success = PersistedFlagsRepository.forceReapplyAllFlags(context)
+            
+            if (success) {
+                Log.i(TAG, "Force reapplication initiated successfully after override attempt")
+                
+                // Also trigger the worker for additional protection
+                val workManager = androidx.work.WorkManager.getInstance(context)
+                val reapplyRequest = androidx.work.OneTimeWorkRequestBuilder<ua.polodarb.gmsphixit.core.worker.FlagsReapplyWorker>()
+                    .setInitialDelay(0, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+                
+                workManager.enqueue(reapplyRequest)
+                Log.i(TAG, "Flag reapplication worker scheduled")
+                
+            } else {
+                Log.e(TAG, "Force reapplication failed after override attempt")
+            }
             
         } catch (e: Exception) {
             Log.e(TAG, "Error reapplying flags: ${e.message}", e)
@@ -284,7 +315,7 @@ class GMSOverrideDetector(private val context: Context) {
     }
     
     /**
-     * Add emergency protection measures
+     * Enhanced emergency protection with more aggressive measures
      */
     private suspend fun addEmergencyProtection() = withContext(Dispatchers.IO) {
         try {
@@ -297,7 +328,18 @@ class GMSOverrideDetector(private val context: Context) {
             Shell.cmd("echo 'OVERRIDE_DETECTED:$timestamp' > $markerFile").exec()
             Shell.cmd("chmod 400 $markerFile").exec()
             
-            Log.i(TAG, "Emergency protection measures applied")
+            // Create emergency lock file
+            val lockFile = "/data/local/tmp/gms_emergency_lock"
+            Shell.cmd("echo 'EMERGENCY_LOCK:$timestamp' > $lockFile").exec()
+            Shell.cmd("chmod 400 $lockFile").exec()
+            
+            // Set up aggressive network blocking
+            setupAggressiveNetworkBlocking()
+            
+            // Create emergency backup with timestamp
+            createEmergencyBackup()
+            
+            Log.i(TAG, "Enhanced emergency protection measures applied")
             
         } catch (e: Exception) {
             Log.e(TAG, "Error applying emergency protection: ${e.message}", e)
@@ -354,6 +396,94 @@ class GMSOverrideDetector(private val context: Context) {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error validating flag integrity: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * Check if we have recent protection markers
+     */
+    private fun checkRecentProtection(): Boolean {
+        return try {
+            val protectionMarkers = listOf(
+                "/data/local/tmp/gms_flags_protected",
+                "/data/local/tmp/gms_last_reapply"
+            )
+            
+            val currentTime = System.currentTimeMillis()
+            val maxAge = 24 * 60 * 60 * 1000 // 24 hours
+            
+            protectionMarkers.any { marker ->
+                val file = File(marker)
+                if (file.exists()) {
+                    val lastModified = file.lastModified()
+                    currentTime - lastModified < maxAge
+                } else {
+                    false
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error checking recent protection: ${e.message}", e)
+            false
+        }
+    }
+
+    /**
+     * Check if the change pattern matches known GMS override patterns
+     */
+    private fun checkOverridePattern(newHash: String, newSize: Long): Boolean {
+        return try {
+            // Check if the change happened during typical GMS sync hours (2-6 AM)
+            val calendar = java.util.Calendar.getInstance()
+            val hour = calendar.get(java.util.Calendar.HOUR_OF_DAY)
+            val duringSyncHours = hour in 2..6
+            
+            // Check if the size change is a multiple of typical GMS chunk sizes
+            val sizeChange = kotlin.math.abs(newSize - lastKnownSize)
+            val isChunkSize = sizeChange > 0 && (sizeChange % 4096 == 0L || sizeChange % 8192 == 0L)
+            
+            // Check if the hash change follows a pattern (GMS often changes specific bytes)
+            val hashPattern = newHash.take(8) == lastKnownHash?.take(8)
+            
+            Log.d(TAG, "Override pattern check - Sync hours: $duringSyncHours, Chunk size: $isChunkSize, Hash pattern: $hashPattern")
+            
+            duringSyncHours && (isChunkSize || hashPattern)
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error checking override pattern: ${e.message}", e)
+            false
+        }
+    }
+
+    /**
+     * Set up aggressive network blocking for GMS
+     */
+    private suspend fun setupAggressiveNetworkBlocking() = withContext(Dispatchers.IO) {
+        try {
+            // Block GMS network access more aggressively
+            val gmsPackages = listOf(
+                "com.google.android.gms",
+                "com.android.vending",
+                "com.google.android.apps.photos"
+            )
+            
+            gmsPackages.forEach { pkg ->
+                // Block network access for these packages
+                Shell.cmd("iptables -A OUTPUT -m owner --uid-owner $pkg -j DROP").exec()
+                Log.d(TAG, "Blocked network access for $pkg")
+            }
+            
+            // Also block common GMS sync ports
+            val syncPorts = listOf(443, 5228, 5229)
+            syncPorts.forEach { port ->
+                Shell.cmd("iptables -A OUTPUT -p tcp --dport $port -j DROP").exec()
+                Log.d(TAG, "Blocked sync port $port")
+            }
+            
+            Log.i(TAG, "Aggressive network blocking set up")
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error setting up aggressive network blocking: ${e.message}", e)
         }
     }
     

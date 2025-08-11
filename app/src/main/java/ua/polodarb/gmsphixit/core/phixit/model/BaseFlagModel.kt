@@ -8,6 +8,14 @@ sealed class BaseFlagModel {
     abstract val name: String
     abstract val value: Any
     abstract fun toType(): Long
+    
+    /**
+     * Returns a human-readable display name for this flag.
+     * This is either a decoded descriptive name or the original flag name.
+     */
+    open fun getDisplayName(packageName: String? = null): String {
+        return ua.polodarb.gmsphixit.core.decoder.GMSFlagDecoder.decodeFlag(name, packageName)
+    }
 
     @Serializable
     @SerialName("BoolFlag")
