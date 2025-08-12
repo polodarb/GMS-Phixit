@@ -812,10 +812,41 @@ class PhixitFlagsService : RootService() {
         try {
             Log.d(LOG_TAG, "Attempting to dump flags using standard schema for $packageName")
             
-            val standardQueries = listOf(
-                """
-                SELECT param_partition_id, flags_content
-                FROM param_partitions
+            // Check for version 1035 specific optimizations
+            val dbVersion = try { gmsDatabase.version } catch (e: Exception) { 0 }
+            val useVersion1035Optimizations = dbVersion == 1035 || hasVersion1035Features()
+            
+            // Enhanced queries for version 1035 compatibility
+            val standardQueries = if (useVersion1035Optimizations) {
+                Log.d(LOG_TAG, "Using version 1035 optimized queries for $packageName")
+                listOf(
+                    // Version 1035 enhanced queries
+                    """
+                    SELECT param_partition_id, flags_content, last_modified
+                    FROM param_partitions
+                    JOIN static_config_packages ON param_partitions.package_id = static_config_packages.id
+                    WHERE static_config_packages.name = ?
+                    ORDER BY last_modified DESC
+                    """.trimIndent(),
+                    """
+                    SELECT flagType, flagName, boolVal, intVal, stringVal, commitTime
+                    FROM FlagOverrides
+                    WHERE packageName = ? AND flagType IS NOT NULL
+                    ORDER BY commitTime DESC
+                    """.trimIndent(),
+                    """
+                    SELECT experiment_version, experimentName, enabled, variant
+                    FROM Experiments
+                    WHERE packageName = ? AND experiment_version IS NOT NULL
+                    ORDER BY experiment_version DESC
+                    """.trimIndent()
+                )
+            } else {
+                Log.d(LOG_TAG, "Using standard queries for $packageName")
+                listOf(
+                    """
+                    SELECT param_partition_id, flags_content
+                    FROM param_partitions
                 WHERE static_config_package_id = (
                     SELECT id
                     FROM static_config_packages
@@ -1206,13 +1237,16 @@ class PhixitFlagsService : RootService() {
     fun getEnhancedConfigPackagesInternal(): List<String> {
         val packages = mutableListOf<String>()
         try {
-            // First, detect the database schema type
+            // First, detect the database schema type and check for version 1035 features
             val schemaType = detectDatabaseSchema()
-            Log.i(LOG_TAG, "Detected database schema type: $schemaType")
+            val dbVersion = try { gmsDatabase.version } catch (e: Exception) { 0 }
+            val useVersion1035Features = dbVersion == 1035 || hasVersion1035Features()
+            
+            Log.i(LOG_TAG, "Detected database schema type: $schemaType (Version: $dbVersion, 1035 features: $useVersion1035Features)")
             
             when (schemaType) {
                 "Phixit" -> packages.addAll(discoverPhixitSchemaPackages())
-                "Standard" -> packages.addAll(discoverStandardSchemaPackages())
+                "Standard" -> packages.addAll(discoverStandardSchemaPackages(useVersion1035Features))
                 "Hybrid" -> packages.addAll(discoverHybridSchemaPackages())
                 else -> packages.addAll(discoverFallbackPackages())
             }
@@ -1330,9 +1364,22 @@ class PhixitFlagsService : RootService() {
             val schemaVersion = detectSchemaVersion()
             Log.d(LOG_TAG, "Schema version detected: $schemaVersion")
             
-            // Adjust scores based on schema version
+            // Adjust scores based on schema version with enhanced version 1035 support
             when {
                 schemaVersion >= 1050 -> phixitScore += 3  // Recent versions likely support Phixit
+                schemaVersion == 1035 -> {
+                    // Version 1035 specific handling
+                    standardScore += 3
+                    // Check if migration is needed
+                    if (!isMigrationComplete("v1035")) {
+                        Log.i(LOG_TAG, "Version 1035 detected, checking migration requirements...")
+                        try {
+                            performVersion1035Migration()
+                        } catch (e: Exception) {
+                            Log.e(LOG_TAG, "Version 1035 migration failed: ${e.message}", e)
+                        }
+                    }
+                }
                 schemaVersion >= 1030 -> standardScore += 2 // Standard modern schema
                 schemaVersion > 0 -> legacyScore += 1 // Older schema
             }
@@ -1453,12 +1500,18 @@ class PhixitFlagsService : RootService() {
     }
 
     /**
-     * Estimate schema version from database structure
+     * Estimate schema version from database structure with enhanced version 1035 support
      */
     private fun estimateSchemaVersionFromStructure(): Int {
         try {
             val tables = getAllDatabaseTables()
             return when {
+                // Enhanced detection for version 1035 and newer
+                tables.contains("FlagOverrides") && tables.contains("ExperimentTokens") && 
+                tables.contains("static_config_packages") && tables.contains("param_partitions") -> {
+                    // Check for version 1035+ specific features
+                    if (hasVersion1035Features()) 1035 else 1050
+                }
                 tables.contains("FlagOverrides") && tables.contains("ExperimentTokens") -> 1050 // Recent
                 tables.contains("static_config_packages") && tables.contains("param_partitions") -> 1030 // Standard
                 tables.contains("Flags") && tables.contains("Experiments") -> 1020 // Older standard
@@ -1468,6 +1521,252 @@ class PhixitFlagsService : RootService() {
         } catch (e: Exception) {
             Log.e(LOG_TAG, "Error estimating schema version: ${e.message}", e)
             return 1000
+        }
+    }
+    
+    /**
+     * Check for version 1035 specific features and optimizations
+     */
+    private fun hasVersion1035Features(): Boolean {
+        return try {
+            // Check for version 1035 specific table structures and columns
+            val version1035Indicators = listOf(
+                // Enhanced FlagOverrides table structure
+                "SELECT 1 FROM FlagOverrides WHERE flagType IS NOT NULL AND commitTime IS NOT NULL LIMIT 1",
+                // Enhanced static_config_packages with version 1035 columns
+                "SELECT 1 FROM static_config_packages WHERE last_modified IS NOT NULL LIMIT 1",
+                // Version 1035 specific metadata tables
+                "SELECT 1 FROM sqlite_master WHERE name='schema_migrations' AND type='table'",
+                // Enhanced Experiments table with version 1035 features
+                "SELECT 1 FROM Experiments WHERE experiment_version IS NOT NULL LIMIT 1"
+            )
+            
+            var indicatorCount = 0
+            for (query in version1035Indicators) {
+                try {
+                    gmsDatabase.rawQuery(query, null).use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            indicatorCount++
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.d(LOG_TAG, "Version 1035 indicator check failed: ${e.message}")
+                }
+            }
+            
+            // Require at least 2 indicators to confirm version 1035+
+            val isVersion1035 = indicatorCount >= 2
+            Log.d(LOG_TAG, "Version 1035 features detected: $isVersion1035 (indicators: $indicatorCount/4)")
+            
+            isVersion1035
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error checking version 1035 features: ${e.message}", e)
+            false
+        }
+    }
+    
+    /**
+     * Perform database migration for version 1035 compatibility
+     */
+    private fun performVersion1035Migration(): Boolean {
+        return try {
+            Log.i(LOG_TAG, "Starting version 1035 compatibility migration...")
+            
+            // Create migration-specific backup
+            createMigrationBackup("v1035")
+            
+            // Apply version 1035 specific optimizations
+            applyVersion1035Optimizations()
+            
+            // Verify migration success
+            val migrationSuccess = verifyVersion1035Migration()
+            
+            if (migrationSuccess) {
+                Log.i(LOG_TAG, "Version 1035 migration completed successfully")
+                markMigrationComplete("v1035")
+            } else {
+                Log.e(LOG_TAG, "Version 1035 migration verification failed")
+                rollbackMigration("v1035")
+            }
+            
+            migrationSuccess
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Version 1035 migration failed: ${e.message}", e)
+            rollbackMigration("v1035")
+            false
+        }
+    }
+    
+    /**
+     * Apply version 1035 specific database optimizations
+     */
+    private fun applyVersion1035Optimizations(): Boolean {
+        return try {
+            Log.d(LOG_TAG, "Applying version 1035 optimizations...")
+            
+            // Optimization 1: Create indexes for improved performance
+            val optimizationQueries = listOf(
+                "CREATE INDEX IF NOT EXISTS idx_flagoverrides_package_v1035 ON FlagOverrides(packageName, flagType)",
+                "CREATE INDEX IF NOT EXISTS idx_static_config_lastmod_v1035 ON static_config_packages(last_modified)",
+                "CREATE INDEX IF NOT EXISTS idx_experiments_version_v1035 ON Experiments(experiment_version)",
+                "ANALYZE FlagOverrides",
+                "ANALYZE static_config_packages",
+                "ANALYZE Experiments"
+            )
+            
+            for (query in optimizationQueries) {
+                try {
+                    gmsDatabase.execSQL(query)
+                    Log.d(LOG_TAG, "Applied optimization: ${query.take(50)}...")
+                } catch (e: Exception) {
+                    Log.w(LOG_TAG, "Optimization query failed (non-critical): ${e.message}")
+                }
+            }
+            
+            Log.i(LOG_TAG, "Version 1035 optimizations applied successfully")
+            true
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error applying version 1035 optimizations: ${e.message}", e)
+            false
+        }
+    }
+    
+    /**
+     * Verify version 1035 migration success
+     */
+    private fun verifyVersion1035Migration(): Boolean {
+        return try {
+            // Test key version 1035 features
+            val verificationQueries = listOf(
+                "SELECT COUNT(*) FROM FlagOverrides WHERE packageName IS NOT NULL",
+                "SELECT COUNT(*) FROM static_config_packages WHERE id IS NOT NULL",
+                "SELECT COUNT(*) FROM Experiments WHERE id IS NOT NULL"
+            )
+            
+            for (query in verificationQueries) {
+                try {
+                    gmsDatabase.rawQuery(query, null).use { cursor ->
+                        if (!cursor.moveToFirst()) {
+                            Log.e(LOG_TAG, "Migration verification failed for query: $query")
+                            return false
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e(LOG_TAG, "Migration verification query failed: ${e.message}")
+                    return false
+                }
+            }
+            
+            Log.i(LOG_TAG, "Version 1035 migration verification successful")
+            true
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error verifying version 1035 migration: ${e.message}", e)
+            false
+        }
+    }
+    
+    /**
+     * Create migration backup with timestamp
+     */
+    private fun createMigrationBackup(version: String): Boolean {
+        return try {
+            val timestamp = System.currentTimeMillis()
+            val backupPath = "/data/local/tmp/gms_migration_${version}_$timestamp.db"
+            
+            Shell.cmd("mkdir -p /data/local/tmp").exec()
+            val result = Shell.cmd("cp $DB_PATH_GMS $backupPath").exec()
+            
+            if (result.isSuccess) {
+                Shell.cmd("chmod 400 $backupPath").exec()
+                Log.i(LOG_TAG, "Migration backup created: $backupPath")
+                true
+            } else {
+                Log.e(LOG_TAG, "Failed to create migration backup")
+                false
+            }
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error creating migration backup: ${e.message}", e)
+            false
+        }
+    }
+    
+    /**
+     * Mark migration as complete
+     */
+    private fun markMigrationComplete(version: String): Boolean {
+        return try {
+            val markerFile = "/data/local/tmp/gms_migration_${version}_complete"
+            val timestamp = System.currentTimeMillis()
+            
+            val result = Shell.cmd("echo 'MIGRATION_COMPLETE:$timestamp' > $markerFile").exec()
+            if (result.isSuccess) {
+                Shell.cmd("chmod 400 $markerFile").exec()
+                Log.i(LOG_TAG, "Migration marked as complete: $markerFile")
+                true
+            } else {
+                Log.e(LOG_TAG, "Failed to mark migration complete")
+                false
+            }
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error marking migration complete: ${e.message}", e)
+            false
+        }
+    }
+    
+    /**
+     * Rollback migration on failure
+     */
+    private fun rollbackMigration(version: String): Boolean {
+        return try {
+            Log.w(LOG_TAG, "Rolling back migration for version: $version")
+            
+            // Find the most recent backup for this version
+            val backupListResult = Shell.cmd("ls -t /data/local/tmp/gms_migration_${version}_*.db 2>/dev/null | head -1").exec()
+            
+            if (backupListResult.isSuccess && backupListResult.out.isNotEmpty()) {
+                val backupPath = backupListResult.out[0].trim()
+                Log.i(LOG_TAG, "Found backup for rollback: $backupPath")
+                
+                // Close current database
+                if (::gmsDatabase.isInitialized && gmsDatabase.isOpen) {
+                    gmsDatabase.close()
+                }
+                
+                // Restore from backup
+                val restoreResult = Shell.cmd("cp $backupPath $DB_PATH_GMS").exec()
+                if (restoreResult.isSuccess) {
+                    // Reopen database
+                    gmsDatabase = openDatabase(DB_PATH_GMS, null, OPEN_READWRITE)
+                    Log.i(LOG_TAG, "Migration rollback successful")
+                    true
+                } else {
+                    Log.e(LOG_TAG, "Failed to restore from backup during rollback")
+                    false
+                }
+            } else {
+                Log.e(LOG_TAG, "No backup found for rollback")
+                false
+            }
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error during migration rollback: ${e.message}", e)
+            false
+        }
+    }
+    
+    /**
+     * Check if migration is complete for a specific version
+     */
+    private fun isMigrationComplete(version: String): Boolean {
+        return try {
+            val markerFile = "/data/local/tmp/gms_migration_${version}_complete"
+            val checkResult = Shell.cmd("test -f $markerFile").exec()
+            val isComplete = checkResult.isSuccess
+            
+            Log.d(LOG_TAG, "Migration complete check for $version: $isComplete")
+            isComplete
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error checking migration complete status: ${e.message}", e)
+            false
         }
     }
     
@@ -1515,14 +1814,27 @@ class PhixitFlagsService : RootService() {
     /**
      * Discover packages using standard schema
      */
-    private fun discoverStandardSchemaPackages(): List<String> {
+    private fun discoverStandardSchemaPackages(useVersion1035Features: Boolean = false): List<String> {
         val packages = mutableListOf<String>()
         try {
-            val queries = listOf(
-                "SELECT name FROM static_config_packages;",
-                "SELECT DISTINCT name FROM static_config_packages WHERE name IS NOT NULL;",
-                "SELECT name FROM static_config_packages WHERE name != '';"
-            )
+            // Enhanced queries for version 1035 compatibility
+            val queries = if (useVersion1035Features) {
+                Log.d(LOG_TAG, "Using version 1035 optimized package discovery queries")
+                listOf(
+                    // Version 1035 enhanced package discovery
+                    "SELECT name, last_modified FROM static_config_packages WHERE name IS NOT NULL ORDER BY last_modified DESC;",
+                    "SELECT DISTINCT packageName FROM FlagOverrides WHERE packageName IS NOT NULL AND flagType IS NOT NULL;",
+                    "SELECT DISTINCT packageName FROM Experiments WHERE packageName IS NOT NULL AND experiment_version IS NOT NULL;",
+                    "SELECT name FROM static_config_packages WHERE name IS NOT NULL;"
+                )
+            } else {
+                Log.d(LOG_TAG, "Using standard package discovery queries")
+                listOf(
+                    "SELECT name FROM static_config_packages;",
+                    "SELECT DISTINCT name FROM static_config_packages WHERE name IS NOT NULL;",
+                    "SELECT name FROM static_config_packages WHERE name != '';"
+                )
+            }
             
             for (query in queries) {
                 try {
