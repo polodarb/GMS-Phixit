@@ -356,10 +356,13 @@ class PhixitFlagsService : RootService() {
     }
 
     /**
-     * Enhanced flag dumping using GMS-Phixit methodology
+     * Enhanced flag dumping using GMS-Phixit methodology with timeout protection
      */
     private fun dumpFlagsWithEnhancedScanning(packageName: String): Map<Int, List<BaseFlagModel>> {
         val decodedFlags = mutableMapOf<Int, List<BaseFlagModel>>()
+        val startTime = System.currentTimeMillis()
+        val maxTotalScanTime = 15000L // 15 seconds total timeout
+        
         Log.i(LOG_TAG, "Enhanced scanning for package: $packageName")
 
         try {
@@ -367,23 +370,34 @@ class PhixitFlagsService : RootService() {
             val allFlags = dumpFlags(packageName)
             decodedFlags.putAll(allFlags)
             
-            // Additional GMS-Phixit specific scanning techniques
-            val enhancedFlags = scanWithGMSPhixitTechniques(packageName)
-            
-            // Merge enhanced flags with existing ones
-            enhancedFlags.forEach { (partition, flagList) ->
-                val existingFlags = decodedFlags[partition]?.toMutableList() ?: mutableListOf()
-                
-                // Add new flags that aren't already discovered
-                flagList.forEach { newFlag ->
-                    if (existingFlags.none { it.name == newFlag.name }) {
-                        existingFlags.add(newFlag)
+            // Check if we have time for enhanced scanning
+            if (System.currentTimeMillis() - startTime < maxTotalScanTime) {
+                // Additional GMS-Phixit specific scanning techniques (but with limits)
+                try {
+                    val enhancedFlags = scanWithGMSPhixitTechniques(packageName)
+                    
+                    // Merge enhanced flags with existing ones (limit total flags to prevent memory issues)
+                    enhancedFlags.forEach { (partition, flagList) ->
+                        val existingFlags = decodedFlags[partition]?.toMutableList() ?: mutableListOf()
+                        
+                        // Add new flags that aren't already discovered (with reasonable limits)
+                        flagList.take(200).forEach { newFlag ->
+                            if (existingFlags.none { it.name == newFlag.name } && existingFlags.size < 500) {
+                                existingFlags.add(newFlag)
+                            }
+                        }
+                        decodedFlags[partition] = existingFlags
                     }
+                } catch (e: Exception) {
+                    Log.w(LOG_TAG, "Enhanced scanning failed for $packageName: ${e.message}")
                 }
-                decodedFlags[partition] = existingFlags
+            } else {
+                Log.w(LOG_TAG, "Skipping enhanced scanning for $packageName due to time constraints")
             }
             
-            Log.i(LOG_TAG, "Enhanced scanning found ${decodedFlags.values.flatten().size} total flags")
+            val totalFlags = decodedFlags.values.flatten().size
+            val scanDuration = System.currentTimeMillis() - startTime
+            Log.i(LOG_TAG, "Enhanced scanning completed for $packageName in ${scanDuration}ms, found $totalFlags total flags")
             
         } catch (e: Exception) {
             Log.e(LOG_TAG, "Error in enhanced flag scanning: ${e.message}", e)
@@ -440,29 +454,49 @@ class PhixitFlagsService : RootService() {
     }
 
     /**
-     * Perform deep table scanning for comprehensive flag discovery
+     * Perform deep table scanning for comprehensive flag discovery with timeout protection
      */
     private fun performDeepTableScan(packageName: String): Map<Int, List<BaseFlagModel>> {
         val flags = mutableMapOf<Int, List<BaseFlagModel>>()
+        val startTime = System.currentTimeMillis()
+        val maxScanTime = 10000L // 10 seconds timeout
         
         try {
+            // Skip deep scanning for problematic packages
+            val problematicPackages = listOf(
+                "com.google.android.calendar",
+                "com.google.android.contacts",
+                "com.google.android.photos",
+                "com.google.android.youtube"
+            )
+            
+            if (problematicPackages.any { packageName.contains(it, ignoreCase = true) }) {
+                Log.w(LOG_TAG, "Skipping deep scan for known problematic package: $packageName")
+                return flags
+            }
+            
             // Get all available tables
             val tables = getAllDatabaseTables()
-            Log.d(LOG_TAG, "Performing deep scan across ${tables.size} tables")
+            Log.d(LOG_TAG, "Performing deep scan across ${tables.size} tables for $packageName")
             
-            // Define potential flag-containing tables
+            // Define potential flag-containing tables (limit to most important ones)
             val flagTables = tables.filter { table ->
                 table.lowercase().let { lowerTable ->
                     lowerTable.contains("flag") || lowerTable.contains("experiment") || 
                     lowerTable.contains("config") || lowerTable.contains("phenotype") ||
-                    lowerTable.contains("feature") || lowerTable.contains("param") ||
-                    lowerTable.contains("override") || lowerTable.contains("phixit")
+                    lowerTable.contains("override")
                 }
-            }
+            }.take(5) // Limit to 5 most relevant tables to prevent freezes
             
-            Log.d(LOG_TAG, "Found ${flagTables.size} potential flag tables: ${flagTables.take(5)}")
+            Log.d(LOG_TAG, "Found ${flagTables.size} potential flag tables: ${flagTables}")
             
             for (table in flagTables) {
+                // Check timeout
+                if (System.currentTimeMillis() - startTime > maxScanTime) {
+                    Log.w(LOG_TAG, "Deep scan timeout reached for $packageName after ${System.currentTimeMillis() - startTime}ms")
+                    break
+                }
+                
                 try {
                     val tableFlags = scanTableForFlags(table, packageName)
                     if (tableFlags.isNotEmpty()) {
@@ -479,14 +513,19 @@ class PhixitFlagsService : RootService() {
             Log.e(LOG_TAG, "Error in deep table scan: ${e.message}", e)
         }
         
+        val scanDuration = System.currentTimeMillis() - startTime
+        Log.d(LOG_TAG, "Deep scan completed for $packageName in ${scanDuration}ms")
+        
         return flags
     }
 
     /**
-     * Scan individual table for flag-like data
+     * Scan individual table for flag-like data with timeout protection
      */
     private fun scanTableForFlags(tableName: String, packageName: String): List<BaseFlagModel> {
         val flags = mutableListOf<BaseFlagModel>()
+        val startTime = System.currentTimeMillis()
+        val maxTableScanTime = 3000L // 3 seconds per table
         
         try {
             // Get table schema
@@ -495,13 +534,33 @@ class PhixitFlagsService : RootService() {
             // Look for package-specific data
             val packageQueries = generatePackageQueries(tableName, columns, packageName)
             
-            for (query in packageQueries) {
+            for (query in packageQueries.take(3)) { // Limit to 3 queries per table
+                // Check timeout
+                if (System.currentTimeMillis() - startTime > maxTableScanTime) {
+                    Log.w(LOG_TAG, "Table scan timeout for '$tableName'")
+                    break
+                }
+                
                 try {
                     Log.d(LOG_TAG, "Executing deep scan query: ${query.take(100)}...")
-                    gmsDatabase.rawQuery(query, arrayOf(packageName)).use { cursor ->
-                        while (cursor.moveToNext()) {
+                    
+                    // Use a smaller result limit to prevent large result sets
+                    val limitedQuery = if (!query.contains("LIMIT")) {
+                        "$query LIMIT 50"
+                    } else query
+                    
+                    gmsDatabase.rawQuery(limitedQuery, arrayOf(packageName)).use { cursor ->
+                        var rowCount = 0
+                        while (cursor.moveToNext() && rowCount < 50) { // Additional safety limit
                             val extractedFlags = extractFlagsFromCursor(cursor, columns)
-                            flags.addAll(extractedFlags)
+                            flags.addAll(extractedFlags.take(10)) // Limit flags per row
+                            rowCount++
+                            
+                            // Check timeout during processing
+                            if (System.currentTimeMillis() - startTime > maxTableScanTime) {
+                                Log.w(LOG_TAG, "Breaking cursor processing due to timeout")
+                                break
+                            }
                         }
                     }
                 } catch (e: Exception) {
@@ -513,7 +572,10 @@ class PhixitFlagsService : RootService() {
             Log.e(LOG_TAG, "Error scanning table '$tableName': ${e.message}", e)
         }
         
-        return flags
+        val scanDuration = System.currentTimeMillis() - startTime
+        Log.d(LOG_TAG, "Table '$tableName' scanned in ${scanDuration}ms, found ${flags.size} flags")
+        
+        return flags.take(100) // Final safety limit on total flags per table
     }
 
     /**
