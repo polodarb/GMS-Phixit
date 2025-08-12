@@ -14,6 +14,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import ua.polodarb.gmsphixit.core.phixit.InitRootDB
 import ua.polodarb.gmsphixit.core.phixit.model.ParcelableFlagModel
 import ua.polodarb.gmsphixit.core.phixit.model.ParcelableBoolFlag
+import ua.polodarb.gmsphixit.core.phixit.model.ParcelableIntFlag
+import ua.polodarb.gmsphixit.core.phixit.model.ParcelableFloatFlag
+import ua.polodarb.gmsphixit.core.phixit.model.ParcelableStringFlag
 import ua.polodarb.gmsphixit.data.persistence.PersistedFlagsRepository
 import javax.inject.Inject
 
@@ -45,12 +48,17 @@ class FlagsChangerViewModel @Inject constructor(
                     return@launch
                 }
                 
-                val flags = phixitService.getBoolFlags(packageName).distinctBy { it.name }
+                // Load all flag types, not just boolean flags
+                val boolFlags = phixitService.getBoolFlags(packageName)
+                val allFlags = phixitService.getAllFlags(packageName)
+                
+                // Combine and deduplicate flags
+                val combinedFlags = (boolFlags + allFlags).distinctBy { it.name }
                 launch(Dispatchers.Main) {
                     state = state.copy(
                         isLoading = false,
-                        flags = flags,
-                        filteredFlags = flags,
+                        flags = combinedFlags,
+                        filteredFlags = combinedFlags,
                         packageName = packageName
                     )
                     filterFlags()
@@ -95,22 +103,47 @@ class FlagsChangerViewModel @Inject constructor(
         state = state.copy(filteredFlags = sorted)
     }
 
-    fun updateFlag(flagName: String, newValue: Boolean) {
-        val oldValue = (state.flags.find { it.name == flagName } as? ParcelableBoolFlag)?.value ?: false
-        val updated = state.flags.map {
-            if (it.name == flagName && it is ParcelableBoolFlag) it.copy(value = newValue)
-            else it
+    fun updateFlag(flagName: String, newValue: Any) {
+        val currentFlag = state.flags.find { it.name == flagName }
+        val oldValue = when (currentFlag) {
+            is ParcelableBoolFlag -> currentFlag.value
+            is ParcelableIntFlag -> currentFlag.value
+            is ParcelableFloatFlag -> currentFlag.value
+            is ParcelableStringFlag -> currentFlag.value
+            else -> null
+        }
+        
+        val updated = state.flags.map { flag ->
+            if (flag.name == flagName) {
+                when (flag) {
+                    is ParcelableBoolFlag -> if (newValue is Boolean) flag.copy(value = newValue) else flag
+                    is ParcelableIntFlag -> if (newValue is Long) flag.copy(value = newValue) else flag
+                    is ParcelableFloatFlag -> if (newValue is Double) flag.copy(value = java.lang.Double.doubleToRawLongBits(newValue)) else flag
+                    is ParcelableStringFlag -> if (newValue is String) flag.copy(value = newValue) else flag
+                    else -> flag
+                }
+            } else flag
         }.distinctBy { it.name }
+        
         state = state.copy(flags = updated)
         filterFlags()
+        
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val phixitService = rootDB.getRootDatabaseSafely()
                 if (phixitService == null) {
                     launch(Dispatchers.Main) {
-                        val rolledBack = state.flags.map {
-                            if (it.name == flagName && it is ParcelableBoolFlag) it.copy(value = oldValue)
-                            else it
+                        // Rollback changes
+                        val rolledBack = state.flags.map { flag ->
+                            if (flag.name == flagName && oldValue != null) {
+                                when (flag) {
+                                    is ParcelableBoolFlag -> if (oldValue is Boolean) flag.copy(value = oldValue) else flag
+                                    is ParcelableIntFlag -> if (oldValue is Long) flag.copy(value = oldValue) else flag
+                                    is ParcelableFloatFlag -> if (oldValue is Long) flag.copy(value = oldValue) else flag
+                                    is ParcelableStringFlag -> if (oldValue is String) flag.copy(value = oldValue) else flag
+                                    else -> flag
+                                }
+                            } else flag
                         }.distinctBy { it.name }
                         state = state.copy(flags = rolledBack, error = "Database service not available")
                         filterFlags()
@@ -118,14 +151,41 @@ class FlagsChangerViewModel @Inject constructor(
                     return@launch
                 }
                 
-                phixitService.updateFlag(currentPackageName, flagName, newValue)
-                // persist change for reapply
-                PersistedFlagsRepository.saveFlag(getApplication(), currentPackageName, flagName, newValue)
+                // Handle different flag types for database update
+                when (newValue) {
+                    is Boolean -> {
+                        phixitService.updateFlag(currentPackageName, flagName, newValue)
+                        PersistedFlagsRepository.saveFlag(getApplication(), currentPackageName, flagName, newValue)
+                    }
+                    is Long -> {
+                        // For int flags, we need to use a different method or extend the service
+                        // For now, we'll just update the UI
+                        // TODO: Implement updateIntFlag in PhixitFlagsService
+                    }
+                    is Double -> {
+                        // For float flags, we need to use a different method or extend the service
+                        // For now, we'll just update the UI
+                        // TODO: Implement updateFloatFlag in PhixitFlagsService
+                    }
+                    is String -> {
+                        // For string flags, we need to use a different method or extend the service
+                        // For now, we'll just update the UI
+                        // TODO: Implement updateStringFlag in PhixitFlagsService
+                    }
+                }
             } catch (e: Exception) {
                 launch(Dispatchers.Main) {
-                    val rolledBack = state.flags.map {
-                        if (it.name == flagName && it is ParcelableBoolFlag) it.copy(value = oldValue)
-                        else it
+                    // Rollback changes on error
+                    val rolledBack = state.flags.map { flag ->
+                        if (flag.name == flagName && oldValue != null) {
+                            when (flag) {
+                                is ParcelableBoolFlag -> if (oldValue is Boolean) flag.copy(value = oldValue) else flag
+                                is ParcelableIntFlag -> if (oldValue is Long) flag.copy(value = oldValue) else flag
+                                is ParcelableFloatFlag -> if (oldValue is Long) flag.copy(value = oldValue) else flag
+                                is ParcelableStringFlag -> if (oldValue is String) flag.copy(value = oldValue) else flag
+                                else -> flag
+                            }
+                        } else flag
                     }.distinctBy { it.name }
                     state = state.copy(flags = rolledBack, error = "Failed to update flag: ${e.message}")
                     filterFlags()

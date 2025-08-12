@@ -36,7 +36,7 @@ class FlagsReapplyWorker(
             
             val rootDb = InitRootDB(applicationContext)
             // Initialize the database connection
-            rootDb.initDB()
+            rootDb.initRootDB()
             
             // Wait for the database to be ready, with timeout
             val service = rootDb.getRootDatabaseSafely()

@@ -8,6 +8,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import ua.polodarb.gmsphixit.presentation.feature.flagsChanger.FlagsChangerScreen
 import ua.polodarb.gmsphixit.presentation.feature.flagsChanger.FlagsChangerViewModel
+import ua.polodarb.gmsphixit.presentation.feature.flagsScanner.FlagsScannerScreen
 import ua.polodarb.gmsphixit.presentation.feature.onboarding.OnboardingScreen
 import ua.polodarb.gmsphixit.presentation.feature.onboarding.OnboardingViewModel
 import ua.polodarb.gmsphixit.presentation.feature.packagePicker.PackagePickerScreen
@@ -59,15 +60,22 @@ fun RootNavDisplay(
                 val viewModel = hiltViewModel<PackagePickerViewModel>()
                 PackagePickerScreen(
                     viewModel = viewModel,
-                    onSettingsClick = {
-                        backStack.apply {
-                            add(ScreenDestination.Settings)
-                        }
-                    },
                     onClick = { packageName, appName ->
-                        backStack.apply {
-                            add(ScreenDestination.FlagsChanger(packageName, appName))
-                        }
+                        backStack.add(ScreenDestination.FlagsChanger(packageName, appName))
+                    },
+                    onSettingsClick = {
+                        backStack.add(ScreenDestination.Settings)
+                    }
+                )
+            }
+
+            entry<ScreenDestination.FlagsScanner> {
+                FlagsScannerScreen(
+                    onNavigateToFlagsChanger = { packageName, appName ->
+                        backStack.add(ScreenDestination.FlagsChanger(packageName, appName))
+                    },
+                    onNavigateBack = {
+                        backStack.removeLastOrNull()
                     }
                 )
             }
@@ -76,20 +84,22 @@ fun RootNavDisplay(
                 val viewModel = hiltViewModel<FlagsChangerViewModel>()
                 FlagsChangerScreen(
                     viewModel = viewModel,
-                    appName = it.appName,
                     packageName = it.packageName,
-                ) {
-                    backStack.removeLastOrNull()
-                }
+                    appName = it.appName,
+                    onBack = {
+                        backStack.removeLastOrNull()
+                    }
+                )
             }
 
             entry<ScreenDestination.Settings> {
                 val viewModel = hiltViewModel<SettingsViewModel>()
                 SettingsScreen(
-                    viewModel = viewModel
-                ) {
-                    backStack.removeLastOrNull()
-                }
+                    viewModel = viewModel,
+                    onBack = {
+                        backStack.removeLastOrNull()
+                    }
+                )
             }
         }
     )

@@ -1,0 +1,15 @@
+--------- beginning of main
+08-11 17:28:23.001 14872 14872 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:28:23.011 14907 14907 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:28:23.016 14907 14907 I AndroidRuntime: Using default boot image
+08-11 17:28:23.016 14907 14907 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:28:23.016 14872 14872 I AndroidRuntime: Using default boot image
+08-11 17:28:23.016 14872 14872 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:28:23.228 14907 14907 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 17:28:23.352 14783 14797 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:28:23.364 14872 14872 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 17:28:23.408 14872 14872 D AndroidRuntime: Shutting down VM
+08-11 17:28:28.959 14766 14848 W System.err: SLF4J(W): No SLF4J providers were found.
+08-11 17:28:28.959 14766 14848 W System.err: SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+08-11 17:28:28.959 14766 14848 W System.err: SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+08-11 17:28:30.071 15781 15794 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.

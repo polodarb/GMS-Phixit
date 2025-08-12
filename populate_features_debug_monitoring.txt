@@ -1,0 +1,12 @@
+--------- beginning of main
+08-11 21:56:24.140 20141 20141 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 21:56:24.141 20135 20135 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 21:56:24.145 20141 20141 I AndroidRuntime: Using default boot image
+08-11 21:56:24.145 20141 20141 I AndroidRuntime: Leaving lock profiling enabled
+08-11 21:56:24.149 20135 20135 I AndroidRuntime: Using default boot image
+08-11 21:56:24.149 20135 20135 I AndroidRuntime: Leaving lock profiling enabled
+08-11 21:56:24.315 20135 20135 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 21:56:24.343 20141 20141 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 21:56:24.355 20135 20135 D AndroidRuntime: Shutting down VM
+08-11 21:56:25.166 20018 20018 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 21:56:36.293 21454 21454 W System.err: Load SignatureKiller library failed

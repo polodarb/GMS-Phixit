@@ -1,0 +1,511 @@
+--------- beginning of main
+08-11 16:56:44.738  4096  4140 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 16:56:44.747  4097  4134 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 16:56:45.755  4455  4455 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 16:56:45.763  4455  4455 I AndroidRuntime: Using default boot image
+08-11 16:56:45.763  4455  4455 I AndroidRuntime: Leaving lock profiling enabled
+08-11 16:56:45.926  4455  4455 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+08-11 16:56:45.947  4455  4455 D AndroidRuntime: Shutting down VM
+08-11 16:56:46.639  4474  4498 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 16:56:47.973  4606  4677 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+--------- beginning of crash
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: FATAL EXCEPTION: main
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 4080
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: java.lang.RuntimeException: Cannot create an instance of class ua.polodarb.gmsphixit.presentation.feature.packagePicker.PackagePickerViewModel
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.internal.JvmViewModelProviders.createViewModel(JvmViewModelProviders.kt:40)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider$NewInstanceFactory.create(ViewModelProvider.android.kt:193)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider$AndroidViewModelFactory.create(ViewModelProvider.android.kt:317)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider$AndroidViewModelFactory.create(ViewModelProvider.android.kt:299)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider$AndroidViewModelFactory.create(ViewModelProvider.android.kt:273)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.SavedStateViewModelFactory.create(SavedStateViewModelFactory.kt:128)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at dagger.hilt.android.internal.lifecycle.HiltViewModelFactory.create(HiltViewModelFactory.java:172)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at dagger.hilt.android.internal.lifecycle.HiltViewModelFactory.create(HiltViewModelFactory.java:172)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider$Factory.create(ViewModelProvider.android.kt:158)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.ViewModelProviderImpl_androidKt.createViewModel(ViewModelProviderImpl.android.kt:34)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.ViewModelProviderImpl.getViewModel$lifecycle_viewmodel_release(ViewModelProviderImpl.kt:65)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.ViewModelProviderImpl.getViewModel$lifecycle_viewmodel_release$default(ViewModelProviderImpl.kt:47)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider.get(ViewModelProvider.android.kt:91)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.compose.ViewModelKt__ViewModelKt.get(ViewModel.kt:162)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.compose.ViewModelKt.get(Unknown Source:1)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.compose.ViewModelKt__ViewModel_androidKt.viewModel(ViewModel.android.kt:124)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.compose.ViewModelKt.viewModel(Unknown Source:1)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at ua.polodarb.gmsphixit.presentation.feature.packagePicker.PackagePickerScreenKt.PackagePickerScreen(PackagePickerScreen.kt:193)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at ua.polodarb.gmsphixit.presentation.navigation.RootNavDisplayKt$RootNavDisplay$1$1.invoke(RootNavDisplay.kt:47)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at ua.polodarb.gmsphixit.presentation.navigation.RootNavDisplayKt$RootNavDisplay$1$1.invoke(RootNavDisplay.kt:34)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.internal.ComposableLambdaImpl.invoke(ComposableLambda.jvm.kt:109)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.internal.ComposableLambdaImpl.invoke(ComposableLambda.jvm.kt:35)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.RecomposeScopeImpl.compose(RecomposeScopeImpl.kt:192)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.ComposerImpl.recomposeToGroupEnd(Composer.kt:2825)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.ComposerImpl.skipCurrentGroup(Composer.kt:3116)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.ComposerImpl.doCompose(Composer.kt:3607)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.ComposerImpl.recompose$runtime_release(Composer.kt:3552)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.CompositionImpl.recompose(Composition.kt:948)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.Recomposer.performRecompose(Recomposer.kt:1206)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.Recomposer.access$performRecompose(Recomposer.kt:132)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.Recomposer$runRecomposeAndApplyChanges$2$1.invoke(Recomposer.kt:616)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.runtime.Recomposer$runRecomposeAndApplyChanges$2$1.invoke(Recomposer.kt:585)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidUiFrameClock$withFrameNanos$2$callback$1.doFrame(AndroidUiFrameClock.android.kt:41)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidUiDispatcher.performFrameDispatch(AndroidUiDispatcher.android.kt:109)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidUiDispatcher.access$performFrameDispatch(AndroidUiDispatcher.android.kt:41)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidUiDispatcher$dispatchCallback$1.doFrame(AndroidUiDispatcher.android.kt:69)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at android.view.Choreographer$CallbackRecord.run(Choreographer.java:1568)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at android.view.Choreographer$CallbackRecord.run(Choreographer.java:1579)
+08-11 16:56:49.390  4080  4080 E AndroidRuntime: 	at android.view.Choreographer.doCallbacks(Choreographer.java:1179)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at android.view.Choreographer.doFrame(Choreographer.java:1104)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at android.view.Choreographer$FrameDisplayEventReceiver.run(Choreographer.java:1553)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:995)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:103)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:248)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:338)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:9067)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:593)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:932)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	Suppressed: kotlinx.coroutines.internal.DiagnosticCoroutineContextException: [androidx.compose.runtime.PausableMonotonicFrameClock@e4da707, androidx.compose.ui.platform.MotionDurationScaleImpl@65e7034, StandaloneCoroutine{Cancelling}@89dce5d, AndroidUiDispatcher@8ff63d2]
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: Caused by: java.lang.NoSuchMethodException: ua.polodarb.gmsphixit.presentation.feature.packagePicker.PackagePickerViewModel.<init> []
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at java.lang.Class.getConstructor0(Class.java:3385)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at java.lang.Class.getDeclaredConstructor(Class.java:3067)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.internal.JvmViewModelProviders.createViewModel(JvmViewModelProviders.kt:38)
+08-11 16:56:49.391  4080  4080 E AndroidRuntime: 	... 48 more
+08-11 16:56:50.120  4712  4767 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 16:57:00.869  4813  4821 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 16:57:01.827  4965  4965 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 16:57:01.833  4965  4965 I AndroidRuntime: Using default boot image
+08-11 16:57:01.833  4965  4965 I AndroidRuntime: Leaving lock profiling enabled
+08-11 16:57:01.946  4965  4965 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 16:57:01.968  4965  4965 D AndroidRuntime: Shutting down VM
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: FATAL EXCEPTION: main
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 4798
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: java.lang.RuntimeException: Cannot create an instance of class ua.polodarb.gmsphixit.presentation.feature.packagePicker.PackagePickerViewModel
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.internal.JvmViewModelProviders.createViewModel(JvmViewModelProviders.kt:40)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider$NewInstanceFactory.create(ViewModelProvider.android.kt:193)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider$AndroidViewModelFactory.create(ViewModelProvider.android.kt:317)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider$AndroidViewModelFactory.create(ViewModelProvider.android.kt:299)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider$AndroidViewModelFactory.create(ViewModelProvider.android.kt:273)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.SavedStateViewModelFactory.create(SavedStateViewModelFactory.kt:128)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at dagger.hilt.android.internal.lifecycle.HiltViewModelFactory.create(HiltViewModelFactory.java:172)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at dagger.hilt.android.internal.lifecycle.HiltViewModelFactory.create(HiltViewModelFactory.java:172)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider$Factory.create(ViewModelProvider.android.kt:158)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.ViewModelProviderImpl_androidKt.createViewModel(ViewModelProviderImpl.android.kt:34)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.ViewModelProviderImpl.getViewModel$lifecycle_viewmodel_release(ViewModelProviderImpl.kt:65)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.ViewModelProviderImpl.getViewModel$lifecycle_viewmodel_release$default(ViewModelProviderImpl.kt:47)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.ViewModelProvider.get(ViewModelProvider.android.kt:91)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.compose.ViewModelKt__ViewModelKt.get(ViewModel.kt:162)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.compose.ViewModelKt.get(Unknown Source:1)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.compose.ViewModelKt__ViewModel_androidKt.viewModel(ViewModel.android.kt:124)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.compose.ViewModelKt.viewModel(Unknown Source:1)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at ua.polodarb.gmsphixit.presentation.feature.packagePicker.PackagePickerScreenKt.PackagePickerScreen(PackagePickerScreen.kt:193)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at ua.polodarb.gmsphixit.presentation.navigation.RootNavDisplayKt$RootNavDisplay$1$1.invoke(RootNavDisplay.kt:47)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at ua.polodarb.gmsphixit.presentation.navigation.RootNavDisplayKt$RootNavDisplay$1$1.invoke(RootNavDisplay.kt:34)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.internal.ComposableLambdaImpl.invoke(ComposableLambda.jvm.kt:109)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.internal.ComposableLambdaImpl.invoke(ComposableLambda.jvm.kt:35)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.RecomposeScopeImpl.compose(RecomposeScopeImpl.kt:192)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.ComposerImpl.recomposeToGroupEnd(Composer.kt:2825)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.ComposerImpl.skipCurrentGroup(Composer.kt:3116)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.ComposerImpl.doCompose(Composer.kt:3607)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.ComposerImpl.recompose$runtime_release(Composer.kt:3552)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.CompositionImpl.recompose(Composition.kt:948)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.Recomposer.performRecompose(Recomposer.kt:1206)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.Recomposer.access$performRecompose(Recomposer.kt:132)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.Recomposer$runRecomposeAndApplyChanges$2$1.invoke(Recomposer.kt:616)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.runtime.Recomposer$runRecomposeAndApplyChanges$2$1.invoke(Recomposer.kt:585)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidUiFrameClock$withFrameNanos$2$callback$1.doFrame(AndroidUiFrameClock.android.kt:41)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidUiDispatcher.performFrameDispatch(AndroidUiDispatcher.android.kt:109)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidUiDispatcher.access$performFrameDispatch(AndroidUiDispatcher.android.kt:41)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidUiDispatcher$dispatchCallback$1.doFrame(AndroidUiDispatcher.android.kt:69)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at android.view.Choreographer$CallbackRecord.run(Choreographer.java:1568)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at android.view.Choreographer$CallbackRecord.run(Choreographer.java:1579)
+08-11 16:57:03.842  4798  4798 E AndroidRuntime: 	at android.view.Choreographer.doCallbacks(Choreographer.java:1179)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at android.view.Choreographer.doFrame(Choreographer.java:1104)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at android.view.Choreographer$FrameDisplayEventReceiver.run(Choreographer.java:1553)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:995)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:103)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:248)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:338)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:9067)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:593)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:932)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	Suppressed: kotlinx.coroutines.internal.DiagnosticCoroutineContextException: [androidx.compose.runtime.PausableMonotonicFrameClock@ff67670, androidx.compose.ui.platform.MotionDurationScaleImpl@ea6bde9, StandaloneCoroutine{Cancelling}@6120a6e, AndroidUiDispatcher@3f0250f]
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: Caused by: java.lang.NoSuchMethodException: ua.polodarb.gmsphixit.presentation.feature.packagePicker.PackagePickerViewModel.<init> []
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at java.lang.Class.getConstructor0(Class.java:3385)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at java.lang.Class.getDeclaredConstructor(Class.java:3067)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	at androidx.lifecycle.viewmodel.internal.JvmViewModelProviders.createViewModel(JvmViewModelProviders.kt:38)
+08-11 16:57:03.843  4798  4798 E AndroidRuntime: 	... 48 more
+08-11 16:57:05.327  4982  4996 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 16:57:15.961  5070  5078 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: FATAL EXCEPTION: lowpool[966]
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: Process: com.google.android.gms.persistent, PID: 11553
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: java.lang.RuntimeException: Rethrown by StandaloneSchedulingEngine
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at eiys.a(:com.google.android.gms@253131035@25.31.31 (260400-791394948):426)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at eius.run(:com.google.android.gms@253131035@25.31.31 (260400-791394948):9)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at bapc.c(:com.google.android.gms@253131035@25.31.31 (260400-791394948):50)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at bapc.run(:com.google.android.gms@253131035@25.31.31 (260400-791394948):70)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at bauu.run(:com.google.android.gms@253131035@25.31.31 (260400-791394948):8)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	Suppressed: gbgk: 
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 		at tk_trace.scheduler-ActiveTaskContext_onExecutionResult(Unknown Source:0)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: Caused by: java.lang.RuntimeException: android.database.sqlite.SQLiteCantOpenDatabaseException: Cannot open database [unable to open database file (code 14 SQLITE_CANTOPEN): Permission denied] '/data/user/0/com.google.android.gms/databases/phenotype.db' with flags 0x30000000: File /data/user/0/com.google.android.gms/databases/phenotype.db is not readable
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at ckez.apply(:com.google.android.gms@253131035@25.31.31 (260400-791394948):5)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at gjkx.d(:com.google.android.gms@253131035@25.31.31 (260400-791394948):3)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at gjky.run(:com.google.android.gms@253131035@25.31.31 (260400-791394948):130)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	... 6 more
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: Caused by: android.database.sqlite.SQLiteCantOpenDatabaseException: Cannot open database [unable to open database file (code 14 SQLITE_CANTOPEN): Permission denied] '/data/user/0/com.google.android.gms/databases/phenotype.db' with flags 0x30000000: File /data/user/0/com.google.android.gms/databases/phenotype.db is not readable
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.open(SQLiteConnection.java:276)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.open(SQLiteConnection.java:220)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnectionPool.openConnectionLocked(SQLiteConnectionPool.java:542)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnectionPool.open(SQLiteConnectionPool.java:228)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnectionPool.open(SQLiteConnectionPool.java:220)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at android.database.sqlite.SQLiteDatabase.openInner(SQLiteDatabase.java:1191)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at android.database.sqlite.SQLiteDatabase.open(SQLiteDatabase.java:1171)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at android.database.sqlite.SQLiteDatabase.openDatabase(SQLiteDatabase.java:1035)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at android.database.sqlite.SQLiteDatabase.openDatabase(SQLiteDatabase.java:1024)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at egrd.k(:com.google.android.gms@253131035@25.31.31 (260400-791394948):64)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at egrd.g(:com.google.android.gms@253131035@25.31.31 (260400-791394948):1)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at com.google.android.gms.phenotype.sync.HeterodyneSyncTaskChimeraService.a(:com.google.android.gms@253131035@25.31.31 (260400-791394948):114)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at ckfb.call(:com.google.android.gms@253131035@25.31.31 (260400-791394948):30)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:317)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	... 6 more
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: Caused by: android.database.sqlite.SQLiteCantOpenDatabaseException: unable to open database file (code 14 SQLITE_CANTOPEN): Permission denied
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.nativeOpen(Native Method)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.open(SQLiteConnection.java:239)
+08-11 17:00:51.493 11553  5691 E AndroidRuntime: 	... 19 more
+08-11 17:01:12.222  5882  5894 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:01:12.246  5883  5901 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:01:12.909  6121  6121 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:01:12.917  6121  6121 I AndroidRuntime: Using default boot image
+08-11 17:01:12.917  6121  6121 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:01:13.049  6121  6121 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 17:01:13.069  6121  6121 D AndroidRuntime: Shutting down VM
+08-11 17:01:47.980  6174  6191 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:04:26.629  6419  6452 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:04:26.897  6415  6636 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:04:31.456  6750  6937 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:04:32.461  6959  6959 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:04:32.467  6959  6959 I AndroidRuntime: Using default boot image
+08-11 17:04:32.468  6959  6959 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:04:32.561  6959  6959 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 17:04:32.590  6959  6959 D AndroidRuntime: Shutting down VM
+08-11 17:05:07.938  7008  7017 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:08.872  7104  7118 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:09.830  7214  7227 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:10.684  7373  7386 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:11.657  7493  7501 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:12.432  7593  7604 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:13.187  7704  7929 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:14.049  7942  7959 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:14.792  8082  8114 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:14.836  8117  8138 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:15.313  8326  8334 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:15.836  8436  8445 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:16.602  8524  8537 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:17.431  8610  8664 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:18.465  8690  8699 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:19.813  8832  8845 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:20.619  8926  8942 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:05:21.927  9034  9066 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:01.274  9392  9401 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:01.350  9395  9415 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:11.885  9662  9704 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:13.464  9808  9808 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:13.473  9808  9808 I AndroidRuntime: Using default boot image
+08-11 17:06:13.473  9808  9808 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:13.643  9808  9808 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+08-11 17:06:13.674  9808  9808 D AndroidRuntime: Shutting down VM
+08-11 17:06:14.378  9823  9834 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:15.203  9913  9913 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:15.213  9913  9913 I AndroidRuntime: Using default boot image
+08-11 17:06:15.213  9913  9913 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:15.363  9913  9913 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 17:06:15.801  9914  9979 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:18.000  9643  9671 W System.err: SLF4J(W): No SLF4J providers were found.
+08-11 17:06:18.000  9643  9671 W System.err: SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+08-11 17:06:18.000  9643  9671 W System.err: SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: FATAL EXCEPTION: pool-6-thread-1
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 9643
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: java.lang.IllegalArgumentException: Please set a valid API key. A Firebase API key is required to communicate with Firebase server APIs: It authenticates your project with Google.Please refer to https://firebase.google.com/support/privacy/init-options.
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at P3.v.b(Unknown Source:5)
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.preConditionChecks(Unknown Source:46)
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.getId(Unknown Source:0)
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.updateFirebaseInstallationIdIfPossibleAndNeeded(Unknown Source:23)
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.setApplicationInfoAndBuild(Unknown Source:0)
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.syncLog(Unknown Source:38)
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.lambda$log$3(Unknown Source:8)
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.d(Unknown Source:0)
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at M2.f.run(Unknown Source:33)
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:06:18.427  9643  9698 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: FATAL EXCEPTION: pool-6-thread-2
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 9643
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: java.lang.IllegalArgumentException: Please set a valid API key. A Firebase API key is required to communicate with Firebase server APIs: It authenticates your project with Google.Please refer to https://firebase.google.com/support/privacy/init-options.
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at P3.v.b(Unknown Source:5)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.preConditionChecks(Unknown Source:46)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.getId(Unknown Source:0)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.updateFirebaseInstallationIdIfPossibleAndNeeded(Unknown Source:23)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.setApplicationInfoAndBuild(Unknown Source:0)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.syncLog(Unknown Source:38)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.lambda$log$3(Unknown Source:8)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.d(Unknown Source:0)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at M2.f.run(Unknown Source:33)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:06:18.428  9643 10038 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: FATAL EXCEPTION: pool-6-thread-3
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 9643
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: java.lang.IllegalArgumentException: Please set a valid API key. A Firebase API key is required to communicate with Firebase server APIs: It authenticates your project with Google.Please refer to https://firebase.google.com/support/privacy/init-options.
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at P3.v.b(Unknown Source:5)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.preConditionChecks(Unknown Source:46)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.getId(Unknown Source:0)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.updateFirebaseInstallationIdIfPossibleAndNeeded(Unknown Source:23)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.setApplicationInfoAndBuild(Unknown Source:0)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.syncLog(Unknown Source:38)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.lambda$log$3(Unknown Source:8)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.d(Unknown Source:0)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at M2.f.run(Unknown Source:33)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:06:18.436  9643 10040 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:06:18.459  9643 10038 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:18.539  9913  9913 I AndroidRuntime: VM exiting with result code 0.
+08-11 17:06:19.398 10059 10090 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:21.274 10218 10218 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:21.280 10218 10218 I AndroidRuntime: Using default boot image
+08-11 17:06:21.280 10218 10218 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:21.424 10218 10218 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 17:06:21.442 10231 10231 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:21.454 10231 10231 I AndroidRuntime: Using default boot image
+08-11 17:06:21.454 10231 10231 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:21.456 10218 10218 D AndroidRuntime: Shutting down VM
+08-11 17:06:21.613 10231 10231 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: FATAL EXCEPTION: pool-7-thread-1
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 10052
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: java.lang.IllegalArgumentException: Please set a valid API key. A Firebase API key is required to communicate with Firebase server APIs: It authenticates your project with Google.Please refer to https://firebase.google.com/support/privacy/init-options.
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at P3.v.b(Unknown Source:5)
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.preConditionChecks(Unknown Source:46)
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.getId(Unknown Source:0)
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.updateFirebaseInstallationIdIfPossibleAndNeeded(Unknown Source:23)
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.setApplicationInfoAndBuild(Unknown Source:0)
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.syncLog(Unknown Source:38)
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.lambda$log$2(Unknown Source:8)
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.c(Unknown Source:0)
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at M2.f.run(Unknown Source:49)
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:06:21.700 10052 10115 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:06:21.724 10052 10115 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:22.483 10285 10303 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:23.309 10454 10454 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:23.316 10454 10454 I AndroidRuntime: Using default boot image
+08-11 17:06:23.316 10454 10454 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:23.360 10456 10456 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:23.372 10456 10456 I AndroidRuntime: Using default boot image
+08-11 17:06:23.372 10456 10456 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:23.555 10454 10454 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 17:06:23.587 10454 10454 D AndroidRuntime: Shutting down VM
+08-11 17:06:23.612 10456 10456 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: FATAL EXCEPTION: pool-7-thread-1
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 10282
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: java.lang.IllegalArgumentException: Please set a valid API key. A Firebase API key is required to communicate with Firebase server APIs: It authenticates your project with Google.Please refer to https://firebase.google.com/support/privacy/init-options.
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at P3.v.b(Unknown Source:5)
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.preConditionChecks(Unknown Source:46)
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.getId(Unknown Source:0)
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.updateFirebaseInstallationIdIfPossibleAndNeeded(Unknown Source:23)
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.setApplicationInfoAndBuild(Unknown Source:0)
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.syncLog(Unknown Source:38)
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.lambda$log$2(Unknown Source:8)
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.c(Unknown Source:0)
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at M2.f.run(Unknown Source:49)
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:06:23.729 10282 10343 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:06:23.756 10282 10343 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:24.499 10506 10627 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:25.668 10658 10658 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:25.675 10658 10658 I AndroidRuntime: Using default boot image
+08-11 17:06:25.675 10658 10658 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:25.775 10665 10665 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:25.782 10665 10665 I AndroidRuntime: Using default boot image
+08-11 17:06:25.782 10665 10665 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:25.813 10658 10658 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 17:06:25.843 10658 10658 D AndroidRuntime: Shutting down VM
+08-11 17:06:25.933 10665 10665 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: FATAL EXCEPTION: pool-7-thread-1
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 10505
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: java.lang.IllegalArgumentException: Please set a valid API key. A Firebase API key is required to communicate with Firebase server APIs: It authenticates your project with Google.Please refer to https://firebase.google.com/support/privacy/init-options.
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at P3.v.b(Unknown Source:5)
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.preConditionChecks(Unknown Source:46)
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.getId(Unknown Source:0)
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.updateFirebaseInstallationIdIfPossibleAndNeeded(Unknown Source:23)
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.setApplicationInfoAndBuild(Unknown Source:0)
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.syncLog(Unknown Source:38)
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.lambda$log$2(Unknown Source:8)
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.c(Unknown Source:0)
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at M2.f.run(Unknown Source:49)
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:06:26.112 10505 10560 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:06:26.133 10505 10560 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:26.860 10714 10776 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:27.469 10877 10877 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:27.475 10877 10877 I AndroidRuntime: Using default boot image
+08-11 17:06:27.476 10877 10877 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:27.549 10880 10880 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:27.558 10880 10880 I AndroidRuntime: Using default boot image
+08-11 17:06:27.558 10880 10880 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:27.613 10877 10877 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 17:06:27.634 10877 10877 D AndroidRuntime: Shutting down VM
+08-11 17:06:27.703 10880 10880 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: FATAL EXCEPTION: pool-7-thread-1
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 10711
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: java.lang.IllegalArgumentException: Please set a valid API key. A Firebase API key is required to communicate with Firebase server APIs: It authenticates your project with Google.Please refer to https://firebase.google.com/support/privacy/init-options.
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at P3.v.b(Unknown Source:5)
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.preConditionChecks(Unknown Source:46)
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.getId(Unknown Source:0)
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.updateFirebaseInstallationIdIfPossibleAndNeeded(Unknown Source:23)
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.setApplicationInfoAndBuild(Unknown Source:0)
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.syncLog(Unknown Source:38)
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.lambda$log$2(Unknown Source:8)
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.c(Unknown Source:0)
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at M2.f.run(Unknown Source:49)
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:06:27.920 10711 10766 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:06:27.926 10711 10766 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:27.964 10880 10880 I AndroidRuntime: VM exiting with result code 0.
+08-11 17:06:28.589 10938 11000 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:29.296 11097 11097 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:29.303 11097 11097 I AndroidRuntime: Using default boot image
+08-11 17:06:29.303 11097 11097 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:29.327 11100 11100 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:06:29.336 11100 11100 I AndroidRuntime: Using default boot image
+08-11 17:06:29.337 11100 11100 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:06:29.439 11097 11097 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 17:06:29.460 11097 11097 D AndroidRuntime: Shutting down VM
+08-11 17:06:29.480 11100 11100 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: FATAL EXCEPTION: pool-7-thread-1
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 10937
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: java.lang.IllegalArgumentException: Please set a valid API key. A Firebase API key is required to communicate with Firebase server APIs: It authenticates your project with Google.Please refer to https://firebase.google.com/support/privacy/init-options.
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at P3.v.b(Unknown Source:5)
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.preConditionChecks(Unknown Source:46)
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.getId(Unknown Source:0)
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.updateFirebaseInstallationIdIfPossibleAndNeeded(Unknown Source:23)
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.setApplicationInfoAndBuild(Unknown Source:0)
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.syncLog(Unknown Source:38)
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.lambda$log$2(Unknown Source:8)
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.c(Unknown Source:0)
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at M2.f.run(Unknown Source:49)
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:06:29.744 10937 10998 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:06:29.753 10937 10998 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:29.785 11100 11100 D AndroidRuntime: Shutting down VM
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: FATAL EXCEPTION: main
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: PID: 11100
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: C1.g: lateinit property gmsDatabase has not been initialized
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: 	at f7.g.i(Unknown Source:26)
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: 	at V4.x.f(Unknown Source:41)
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: 	at V4.v.a(Unknown Source:51)
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: 	at C4.f.run(Unknown Source:486)
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:995)
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:103)
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:248)
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:338)
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: 	at com.topjohnwu.superuser.internal.RootServerMain.main(Unknown Source:38)
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+08-11 17:06:29.785 11100 11100 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:371)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: Couldn't report crash. Here's the crash:
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: C1.g: lateinit property gmsDatabase has not been initialized
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at f7.g.i(Unknown Source:26)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at V4.x.f(Unknown Source:41)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at V4.v.a(Unknown Source:51)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at C4.f.run(Unknown Source:486)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:995)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:103)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:248)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:338)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at com.topjohnwu.superuser.internal.RootServerMain.main(Unknown Source:38)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:371)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: Error reporting crash. Here's the error:
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: java.lang.RuntimeException: Bad file descriptor
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at android.os.BinderProxy.transactNative(Native Method)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at android.os.BinderProxy.transact(BinderProxy.java:592)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at android.app.IActivityManager$Stub$Proxy.handleApplicationCrash(IActivityManager.java:6016)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$KillApplicationHandler.uncaughtException(RuntimeInit.java:170)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1071)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1066)
+08-11 17:06:29.786 11100 11100 E AndroidRuntime: 	at java.lang.Thread.dispatchUncaughtException(Thread.java:2442)
+08-11 17:06:30.389 11150 11170 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:06:31.860 10231 10231 I AndroidRuntime: VM exiting with result code 0.
+08-11 17:06:33.878 10456 10456 I AndroidRuntime: VM exiting with result code 0.
+08-11 17:06:36.171 10665 10665 I AndroidRuntime: VM exiting with result code 0.
+08-11 17:07:09.203 11422 11422 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:07:09.209 11422 11422 I AndroidRuntime: Using default boot image
+08-11 17:07:09.209 11422 11422 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:07:09.352 11422 11422 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 17:07:09.378 11422 11422 D AndroidRuntime: Shutting down VM
+08-11 17:07:09.410 11438 11438 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:07:09.418 11438 11438 I AndroidRuntime: Using default boot image
+08-11 17:07:09.418 11438 11438 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:07:09.558 11438 11438 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: FATAL EXCEPTION: pool-7-thread-2
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 11149
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: java.lang.IllegalArgumentException: Please set a valid API key. A Firebase API key is required to communicate with Firebase server APIs: It authenticates your project with Google.Please refer to https://firebase.google.com/support/privacy/init-options.
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at P3.v.b(Unknown Source:5)
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.preConditionChecks(Unknown Source:46)
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.getId(Unknown Source:0)
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.updateFirebaseInstallationIdIfPossibleAndNeeded(Unknown Source:23)
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.setApplicationInfoAndBuild(Unknown Source:0)
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.syncLog(Unknown Source:38)
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.lambda$log$2(Unknown Source:8)
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.c(Unknown Source:0)
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at M2.f.run(Unknown Source:49)
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:07:09.643 11149 11471 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:07:09.666 11149 11471 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:07:10.388 11486 11654 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: FATAL EXCEPTION: pool-7-thread-1
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 11484
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: java.lang.IllegalArgumentException: Please set a valid API key. A Firebase API key is required to communicate with Firebase server APIs: It authenticates your project with Google.Please refer to https://firebase.google.com/support/privacy/init-options.
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at P3.v.b(Unknown Source:5)
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.preConditionChecks(Unknown Source:46)
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.getId(Unknown Source:0)
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.updateFirebaseInstallationIdIfPossibleAndNeeded(Unknown Source:23)
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.setApplicationInfoAndBuild(Unknown Source:0)
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.syncLog(Unknown Source:38)
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.lambda$log$2(Unknown Source:8)
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.c(Unknown Source:0)
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at M2.f.run(Unknown Source:49)
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:07:11.691 11484 11553 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: FATAL EXCEPTION: pool-7-thread-2
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: Process: ua.polodarb.gmsphixit, PID: 11484
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: java.lang.IllegalArgumentException: Please set a valid API key. A Firebase API key is required to communicate with Firebase server APIs: It authenticates your project with Google.Please refer to https://firebase.google.com/support/privacy/init-options.
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at P3.v.b(Unknown Source:5)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.preConditionChecks(Unknown Source:46)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at com.google.firebase.installations.FirebaseInstallations.getId(Unknown Source:0)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.updateFirebaseInstallationIdIfPossibleAndNeeded(Unknown Source:23)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.setApplicationInfoAndBuild(Unknown Source:0)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.syncLog(Unknown Source:38)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.lambda$log$2(Unknown Source:8)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at com.google.firebase.perf.transport.TransportManager.c(Unknown Source:0)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at M2.f.run(Unknown Source:49)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+08-11 17:07:11.693 11484 11762 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1119)
+08-11 17:07:11.707 11680 11693 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:07:11.713 11484 11762 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:07:19.752 11438 11438 I AndroidRuntime: VM exiting with result code 0.
+08-11 17:07:44.277 11872 11915 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:07:45.247 12224 12224 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 17:07:45.254 12224 12224 I AndroidRuntime: Using default boot image
+08-11 17:07:45.254 12224 12224 I AndroidRuntime: Leaving lock profiling enabled
+08-11 17:07:45.408 12224 12224 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 17:07:45.441 12224 12224 D AndroidRuntime: Shutting down VM
+08-11 17:08:12.369 12364 12388 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 17:08:14.789 12530 12573 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.

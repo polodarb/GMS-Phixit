@@ -1,0 +1,79 @@
+--------- beginning of main
+08-11 21:19:03.550 12534 12534 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 21:19:03.566 12534 12534 I AndroidRuntime: Using default boot image
+08-11 21:19:03.566 12534 12534 I AndroidRuntime: Leaving lock profiling enabled
+08-11 21:19:03.580 12552 12552 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 21:19:03.591 12552 12552 I AndroidRuntime: Using default boot image
+08-11 21:19:03.591 12552 12552 I AndroidRuntime: Leaving lock profiling enabled
+08-11 21:19:03.904 12552 12552 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 21:19:04.014 12534 12534 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 21:19:04.079 12534 12534 D AndroidRuntime: Shutting down VM
+08-11 21:19:12.152 13304 13453 W System.err: SLF4J(W): No SLF4J providers were found.
+08-11 21:19:12.152 13304 13453 W System.err: SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+08-11 21:19:12.152 13304 13453 W System.err: SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+08-11 21:19:25.227 13694 13694 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+08-11 21:19:25.490 13835 13835 W System.err: Load SignatureKiller library failed
+08-11 21:20:22.417 15947 16082 W System.err: SLF4J(W): No SLF4J providers were found.
+08-11 21:20:22.418 15947 16082 W System.err: SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+08-11 21:20:22.418 15947 16082 W System.err: SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+08-11 21:21:40.634 18239 18239 W System.err: Load SignatureKiller library failed
+08-11 21:21:42.255 12552 12552 I AndroidRuntime: VM exiting with result code 0.
+08-11 21:21:45.500 18390 18736 W System.err: SLF4J(W): No SLF4J providers were found.
+08-11 21:21:45.500 18390 18736 W System.err: SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+08-11 21:21:45.500 18390 18736 W System.err: SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+08-11 21:23:27.961 19238 19311 W System.err: SLF4J(W): No SLF4J providers were found.
+08-11 21:23:27.961 19238 19311 W System.err: SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+08-11 21:23:27.961 19238 19311 W System.err: SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+08-11 21:24:19.947 19483 19483 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 21:24:19.955 19483 19483 I AndroidRuntime: Using default boot image
+08-11 21:24:19.955 19483 19483 I AndroidRuntime: Leaving lock profiling enabled
+08-11 21:24:20.083 19483 19483 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 21:24:20.152 19483 19483 D AndroidRuntime: Shutting down VM
+08-11 21:24:31.588 20218 20218 W System.err: Load SignatureKiller library failed
+08-11 21:24:32.984 20322 20468 W System.err: SLF4J(W): No SLF4J providers were found.
+08-11 21:24:32.984 20322 20468 W System.err: SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+08-11 21:24:32.984 20322 20468 W System.err: SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+08-11 21:25:18.384 21825 21825 W System.err: Load SignatureKiller library failed
+08-11 21:25:52.684 22069 22112 W System.err: SLF4J(W): No SLF4J providers were found.
+08-11 21:25:52.684 22069 22112 W System.err: SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+08-11 21:25:52.684 22069 22112 W System.err: SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+08-11 21:27:13.990 22488 22699 W System.err: SLF4J(W): No SLF4J providers were found.
+08-11 21:27:13.990 22488 22699 W System.err: SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+08-11 21:27:13.990 22488 22699 W System.err: SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+08-11 21:28:42.428 23447 23523 W System.err: SLF4J(W): No SLF4J providers were found.
+08-11 21:28:42.428 23447 23523 W System.err: SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+08-11 21:28:42.428 23447 23523 W System.err: SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+08-11 21:28:49.893 25597 22831 W System.err: java.net.SocketException: Socket closed
+08-11 21:28:49.893 25597 22831 W System.err: 	at java.net.SocketInputStream.socketRead0(Native Method)
+08-11 21:28:49.893 25597 22831 W System.err: 	at java.net.SocketInputStream.socketRead(SocketInputStream.java:118)
+08-11 21:28:49.893 25597 22831 W System.err: 	at java.net.SocketInputStream.read(SocketInputStream.java:173)
+08-11 21:28:49.893 25597 22831 W System.err: 	at java.net.SocketInputStream.read(SocketInputStream.java:143)
+08-11 21:28:49.893 25597 22831 W System.err: 	at com.android.org.conscrypt.ConscryptEngineSocket$SSLInputStream.readFromSocket(ConscryptEngineSocket.java:994)
+08-11 21:28:49.893 25597 22831 W System.err: 	at com.android.org.conscrypt.ConscryptEngineSocket$SSLInputStream.processDataFromSocket(ConscryptEngineSocket.java:958)
+08-11 21:28:49.893 25597 22831 W System.err: 	at com.android.org.conscrypt.ConscryptEngineSocket$SSLInputStream.readUntilDataAvailable(ConscryptEngineSocket.java:873)
+08-11 21:28:49.893 25597 22831 W System.err: 	at com.android.org.conscrypt.ConscryptEngineSocket$SSLInputStream.read(ConscryptEngineSocket.java:846)
+08-11 21:28:49.893 25597 22831 W System.err: 	at java.util.zip.InflaterInputStream.fill(InflaterInputStream.java:303)
+08-11 21:28:49.893 25597 22831 W System.err: 	at java.util.zip.InflaterInputStream.read(InflaterInputStream.java:210)
+08-11 21:28:49.893 25597 22831 W System.err: 	at sun.nio.cs.StreamDecoder.readBytes(StreamDecoder.java:291)
+08-11 21:28:49.893 25597 22831 W System.err: 	at sun.nio.cs.StreamDecoder.implRead(StreamDecoder.java:355)
+08-11 21:28:49.893 25597 22831 W System.err: 	at sun.nio.cs.StreamDecoder.read(StreamDecoder.java:181)
+08-11 21:28:49.893 25597 22831 W System.err: 	at java.io.InputStreamReader.read(InputStreamReader.java:177)
+08-11 21:28:49.896 25597 22831 W System.err: 	at java.io.BufferedReader.read1(BufferedReader.java:221)
+08-11 21:28:49.896 25597 22831 W System.err: 	at java.io.BufferedReader.read(BufferedReader.java:298)
+08-11 21:28:49.896 25597 22831 W System.err: 	at com.android.org.kxml2.io.KXmlParser.fillBuffer(KXmlParser.java:1516)
+08-11 21:28:49.896 25597 22831 W System.err: 	at com.android.org.kxml2.io.KXmlParser.peekType(KXmlParser.java:993)
+08-11 21:28:49.896 25597 22831 W System.err: 	at com.android.org.kxml2.io.KXmlParser.next(KXmlParser.java:349)
+08-11 21:28:49.896 25597 22831 W System.err: 	at com.android.org.kxml2.io.KXmlParser.next(KXmlParser.java:313)
+08-11 21:28:49.896 25597 22831 W System.err: 	at org.jivesoftware.smack.tcp.FastStartXMPPTCPConnection$FastStartPacketReader.parsePackets(Unknown Source:454)
+08-11 21:28:49.896 25597 22831 W System.err: 	at org.jivesoftware.smack.tcp.FastStartXMPPTCPConnection$FastStartPacketReader.a(Unknown Source:0)
+08-11 21:28:49.896 25597 22831 W System.err: 	at org.jivesoftware.smack.tcp.FastStartXMPPTCPConnection$FastStartPacketReader$1.run(Unknown Source:2)
+08-11 21:28:51.001 23854 23854 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 21:28:51.006 23841 23841 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 21:28:51.013 23854 23854 I AndroidRuntime: Using default boot image
+08-11 21:28:51.013 23854 23854 I AndroidRuntime: Leaving lock profiling enabled
+08-11 21:28:51.015 23841 23841 I AndroidRuntime: Using default boot image
+08-11 21:28:51.015 23841 23841 I AndroidRuntime: Leaving lock profiling enabled
+08-11 21:28:51.243 23854 23854 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 21:28:51.299 23841 23841 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 21:28:51.391 23841 23841 D AndroidRuntime: Shutting down VM
+08-11 21:28:52.281 23718 23718 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.

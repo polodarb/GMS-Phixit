@@ -87,7 +87,7 @@ fun OnboardingScreen(
 
                                 if (Shell.getShell().isRoot) {
                                     withContext(Dispatchers.Main) {
-                                        activity?.rootDBInitializer?.initDB()
+                                        activity?.rootDBInitializer?.initRootDB()
                                         delay(700)
                                         navigationManager?.markOnboardingCompleted()
                                         hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)

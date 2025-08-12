@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.rounded.QrCodeScanner
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -40,7 +41,7 @@ fun SettingsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "About",
+                        text = "Settings & Management",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -85,6 +86,7 @@ fun SettingsScreen(
                     .clip(RoundedCornerShape(24.dp, 24.dp, 0.dp, 0.dp)),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // App Information Card
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -115,14 +117,22 @@ fun SettingsScreen(
                     }
                 }
 
+                // Database Connection Status Card
+                val connectionStatus = viewModel.connectionStatus.collectAsState().value
+                val connectionDetails = viewModel.connectionDetails.collectAsState().value
+                val retryCount = viewModel.retryCount.collectAsState().value
+                
+                DatabaseConnectionStatusCard(
+                    connectionStatus = connectionStatus,
+                    connectionDetails = connectionDetails,
+                    retryCount = retryCount,
+                    onRetryConnection = { viewModel.retryConnection() },
+                    onCheckConnection = { viewModel.checkConnection() }
+                )
+
+                // Database Version Status
                 val dbVersion = viewModel.dbVersion.collectAsState().value
                 val packageCount = viewModel.packageCount.collectAsState().value
-                val isRescanning = viewModel.isRescanning.collectAsState().value
-                val rescanResult = viewModel.rescanResult.collectAsState().value
-                val isReapplying = viewModel.isReapplying.collectAsState().value
-                val reapplyResult = viewModel.reapplyResult.collectAsState().value
-                val protectionStatus = viewModel.protectionStatus.collectAsState().value
-                val persistedFlagsCount = viewModel.persistedFlagsCount.collectAsState().value
                 
                 if (dbVersion > 0) {
                     Card(
@@ -159,11 +169,25 @@ fun SettingsScreen(
                     }
                 }
 
-                // Feature Flag Decoder Statistics
+                // Database Migration Status Card
+                val migrationStatus = viewModel.migrationStatus.collectAsState().value
+                val migrationProgress = viewModel.migrationProgress.collectAsState().value
+                val migrationDetails = viewModel.migrationDetails.collectAsState().value
+                
+                MigrationStatusCard(
+                    migrationStatus = migrationStatus,
+                    migrationProgress = migrationProgress,
+                    migrationDetails = migrationDetails,
+                    onStartMigration = { migrationType -> viewModel.startMigration(migrationType) },
+                    onCancelMigration = { viewModel.cancelMigration() },
+                    onResetStatus = { viewModel.resetMigrationStatus() }
+                )
+
+                // Database Management Section
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
                     ),
                     shape = RoundedCornerShape(24.dp)
                 ) {
@@ -171,52 +195,12 @@ fun SettingsScreen(
                         modifier = Modifier.padding(20.dp)
                     ) {
                         Text(
-                            text = "🔍 Flag Decoder",
+                            text = "🗄️ Database Management",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        
-                        val decoderStats = ua.polodarb.gmsphixit.core.decoder.GMSFlagDecoder.getDecoderStats()
-                        
-                        Text(
-                            text = "${decoderStats.totalMappings} known flag mappings",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                        
-                        Text(
-                            text = "${decoderStats.categories} feature categories",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        
-                        Text(
-                            text = "Converts numeric flag IDs to human-readable descriptions",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                    }
-                }
-
-                // Database Status section
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-                        Text(
-                            text = "🗄️ Database Status",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -241,6 +225,9 @@ fun SettingsScreen(
                         }
                         
                         Spacer(modifier = Modifier.height(16.dp))
+                        
+                        val isRescanning = viewModel.isRescanning.collectAsState().value
+                        val rescanResult = viewModel.rescanResult.collectAsState().value
                         
                         Button(
                             onClick = { viewModel.rescanDatabaseSchema() },
@@ -271,27 +258,146 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                        
+                        Spacer(modifier = Modifier.height(8.dp))
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.analyzeDatabaseSchema() },
+                            enabled = !viewModel.isAnalyzing.collectAsState().value,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (viewModel.isAnalyzing.collectAsState().value) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text("🔍 Analyze Schema Structure")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.validateDatabaseIntegrity() },
+                            enabled = !viewModel.isValidating.collectAsState().value,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (viewModel.isValidating.collectAsState().value) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text("✅ Validate Database Integrity")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.optimizeDatabase() },
+                            enabled = !viewModel.isOptimizing.collectAsState().value,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (viewModel.isOptimizing.collectAsState().value) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text("⚡ Optimize Database Performance")
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Flag Protection section
+                // Feature Flag Management Section
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
+                    ),
+                    shape = RoundedCornerShape(24.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(20.dp)
+                    ) {
+                        Text(
+                            text = "🚩 Feature Flag Management",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        // Flag Decoder Statistics
+                        val decoderStats = ua.polodarb.gmsphixit.core.decoder.GMSFlagDecoder.getDecoderStats()
+                        
+                        Text(
+                            text = "${decoderStats.totalMappings} known flag mappings",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                        
+                        Text(
+                            text = "${decoderStats.categories} feature categories",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        
+                        Text(
+                            text = "Converts numeric flag IDs to human-readable descriptions",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                        
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.clearFlagDecoderCache() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("🗑️ Clear Decoder Cache")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.exportFlagMappings() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("📤 Export Flag Mappings")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.importFlagMappings() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("📥 Import Flag Mappings")
+                        }
+                    }
+                }
+
+                // Flag Protection Section
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp)
                     ) {
                         Text(
                             text = "🛡️ Flag Protection",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        val protectionStatus = viewModel.protectionStatus.collectAsState().value
+                        val persistedFlagsCount = viewModel.persistedFlagsCount.collectAsState().value
+                        val isReapplying = viewModel.isReapplying.collectAsState().value
+                        val reapplyResult = viewModel.reapplyResult.collectAsState().value
                         
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -359,6 +465,36 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         
                         OutlinedButton(
+                            onClick = { viewModel.enableAutoProtection() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("🔄 Enable Auto Protection")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.disableAutoProtection() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("⏸️ Disable Auto Protection")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.exportProtectedFlags() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("📤 Export Protected Flags")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.importProtectedFlags() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("📥 Import Protected Flags")
+                        }
+                        
+                        Spacer(modifier = Modifier.height(8.dp))
+                        
+                        OutlinedButton(
                             onClick = { viewModel.refreshStatus() },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -367,8 +503,147 @@ fun SettingsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                // System Monitoring Section
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp)
+                    ) {
+                        Text(
+                            text = "📊 System Monitoring",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.startSystemMonitoring() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("▶️ Start Monitoring")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.stopSystemMonitoring() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("⏹️ Stop Monitoring")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.generateSystemReport() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("📋 Generate System Report")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.exportSystemLogs() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("📤 Export System Logs")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.clearSystemLogs() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("🗑️ Clear System Logs")
+                        }
+                    }
+                }
 
+                // Advanced Tools Section
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp)
+                    ) {
+                        Text(
+                            text = "🔧 Advanced Tools",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.repairDatabase() },
+                            enabled = !viewModel.isRepairing.collectAsState().value,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (viewModel.isRepairing.collectAsState().value) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text("🔧 Repair Database")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.backupDatabase() },
+                            enabled = !viewModel.isBackingUp.collectAsState().value,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (viewModel.isBackingUp.collectAsState().value) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text("💾 Backup Database")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.restoreDatabase() },
+                            enabled = !viewModel.isRestoring.collectAsState().value,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (viewModel.isRestoring.collectAsState().value) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text("📥 Restore Database")
+                        }
+                        
+                        OutlinedButton(
+                            onClick = { viewModel.resetAllSettings() },
+                            enabled = !viewModel.isResetting.collectAsState().value,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            if (viewModel.isResetting.collectAsState().value) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text("⚠️ Reset All Settings")
+                        }
+                    }
+                }
+
+                // Developers Section
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
@@ -567,8 +842,9 @@ fun SettingsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier)
+                Spacer(modifier = Modifier.height(4.dp))
 
+                // Important Notice
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -602,6 +878,7 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
+                // Telegram Group Button
                 Button(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -618,7 +895,7 @@ fun SettingsScreen(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
-                    shapes = ButtonDefaults.shapes(pressedShape = IconButtonDefaults.largePressedShape),
+                    shape = RoundedCornerShape(24.dp)
                 ) {
                     Text(
                         text = "Join our Telegram group",

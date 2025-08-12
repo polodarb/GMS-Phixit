@@ -19,4 +19,8 @@ interface IPhixitFlagsService {
     
     // Method to get enhanced package discovery with feature counts
     List<String> getEnhancedConfigPackages();
+    
+    // Schema compatibility and validation methods
+    boolean isPhixitSchemaSupported();
+    String getSchemaInfo();
 }

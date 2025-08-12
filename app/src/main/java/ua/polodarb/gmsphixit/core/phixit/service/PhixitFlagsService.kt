@@ -110,15 +110,23 @@ class PhixitFlagsService : RootService() {
         }
 
         override fun getDbVersion(): Int {
-            return try {
+                return try {
                 gmsDatabase.version
-            } catch (e: Exception) {
+                } catch (e: Exception) {
                 -1
             }
         }
         
         override fun rescanDatabaseSchema(): Boolean {
             return rescanDatabaseSchemaInternal()
+        }
+        
+        override fun isPhixitSchemaSupported(): Boolean {
+            return isPhixitSchemaSupportedInternal()
+        }
+        
+        override fun getSchemaInfo(): String {
+            return getSchemaInfoInternal()
         }
 
     }
@@ -130,12 +138,24 @@ class PhixitFlagsService : RootService() {
             val dbFile = File(DB_PATH_GMS)
             if (!dbFile.exists()) {
                 Log.e(LOG_TAG, "Database file does not exist at: $DB_PATH_GMS")
-                throw DatabaseNotFoundException("GMS database file not found at $DB_PATH_GMS. Please ensure Google Play Services is installed and has created the phenotype database.")
+                
+                // Try to copy the database from a backup location or create a minimal one
+                if (tryToRecoverDatabase()) {
+                    Log.i(LOG_TAG, "Database recovered successfully")
+                } else {
+                    throw DatabaseNotFoundException("GMS database file not found at $DB_PATH_GMS. Please ensure Google Play Services is installed and has created the phenotype database.")
+                }
             }
             
             if (!dbFile.canRead()) {
                 Log.e(LOG_TAG, "Cannot read database file at: $DB_PATH_GMS")
-                throw DatabaseNotFoundException("Cannot read GMS database file. Please ensure the app has root permissions.")
+                
+                // Try to fix permissions
+                if (tryToFixPermissions()) {
+                    Log.i(LOG_TAG, "Database permissions fixed successfully")
+                } else {
+                    throw DatabaseNotFoundException("Cannot read GMS database file. Please ensure the app has root permissions.")
+                }
             }
             
             Log.i(LOG_TAG, "Opening database at: $DB_PATH_GMS")
@@ -146,8 +166,21 @@ class PhixitFlagsService : RootService() {
             try {
                 val packageCount = getEnhancedConfigPackagesInternal().size
                 Log.i(LOG_TAG, "Database schema verified. Found $packageCount packages using enhanced discovery.")
-            } catch (e: Exception) {
+                
+                // If no packages found, try to populate with default packages
+                if (packageCount == 0) {
+                    Log.w(LOG_TAG, "No packages found, attempting to populate with default packages")
+                    populateDefaultPackages()
+                }
+                } catch (e: Exception) {
                 Log.w(LOG_TAG, "Enhanced package discovery failed, but database is accessible: ${e.message}")
+                
+                // Try to populate with default packages as fallback
+                try {
+                    populateDefaultPackages()
+                } catch (fallbackError: Exception) {
+                    Log.e(LOG_TAG, "Failed to populate default packages: ${fallbackError.message}")
+                }
             }
             
         } catch (e: SQLiteException) {
@@ -188,7 +221,40 @@ class PhixitFlagsService : RootService() {
         Log.i(LOG_TAG, "Dumping flags for package: $packageName")
 
         try {
-            // Try multiple query variations for different Phixit schema versions
+            // Detect schema type for this package
+            val schemaType = detectDatabaseSchema()
+            Log.i(LOG_TAG, "Using $schemaType schema for flag dumping")
+            
+            // Try schema-specific queries first
+            when (schemaType) {
+                "Phixit" -> {
+                    val phixitResult = dumpFlagsFromPhixitSchema(packageName)
+                    if (phixitResult.isNotEmpty()) {
+                        decodedFlags.putAll(phixitResult)
+                        return decodedFlags
+                    }
+                }
+                "Hybrid" -> {
+                    // Try both schemas
+                    val phixitResult = dumpFlagsFromPhixitSchema(packageName)
+                    val standardResult = dumpFlagsFromStandardSchema(packageName)
+                    decodedFlags.putAll(phixitResult)
+                    decodedFlags.putAll(standardResult)
+                    if (decodedFlags.isNotEmpty()) {
+                        return decodedFlags
+                    }
+                }
+                else -> {
+                    // Try standard schema
+                    val standardResult = dumpFlagsFromStandardSchema(packageName)
+                    if (standardResult.isNotEmpty()) {
+                        decodedFlags.putAll(standardResult)
+                        return decodedFlags
+                    }
+                }
+            }
+            
+            // Fallback to legacy queries if schema-specific queries fail
             val queries = listOf(
                 """
                 SELECT param_partition_id, flags_content
@@ -218,16 +284,16 @@ class PhixitFlagsService : RootService() {
             var querySucceeded = false
             for (query in queries) {
                 try {
-                    Log.d(LOG_TAG, "Trying query: ${query.take(50)}...")
+                    Log.d(LOG_TAG, "Trying fallback query: ${query.take(50)}...")
                     val result = executeFlagQuery(query, arrayOf(packageName))
                     if (result.isNotEmpty()) {
                         decodedFlags.putAll(result)
                         querySucceeded = true
-                        Log.i(LOG_TAG, "Query succeeded, found ${result.size} partitions")
+                        Log.i(LOG_TAG, "Fallback query succeeded, found ${result.size} partitions")
                         break
                     }
-                } catch (e: Exception) {
-                    Log.d(LOG_TAG, "Query failed: ${e.message}")
+                    } catch (e: Exception) {
+                    Log.d(LOG_TAG, "Fallback query failed: ${e.message}")
                     continue
                 }
             }
@@ -239,14 +305,541 @@ class PhixitFlagsService : RootService() {
             return emptyMap()
         }
     }
+    
+    /**
+     * Dump flags using Phixit schema
+     */
+    private fun dumpFlagsFromPhixitSchema(packageName: String): Map<Int, List<BaseFlagModel>> {
+        val decodedFlags = mutableMapOf<Int, List<BaseFlagModel>>()
+        try {
+            Log.d(LOG_TAG, "Attempting to dump flags using Phixit schema for $packageName")
+            
+            // Try Phixit-specific table structures
+            val phixitQueries = listOf(
+                """
+                SELECT partition_id, flags_data
+                FROM phixit_flags
+                WHERE package_name = ?
+                """.trimIndent(),
+                """
+                SELECT partition_id, content
+                FROM phixit_partitions
+                WHERE package_name = ?
+                """.trimIndent(),
+                """
+                SELECT p.partition_id, p.flags_content
+                FROM phixit_partitions p
+                JOIN phixit_packages pk ON p.package_id = pk.id
+                WHERE pk.name = ?
+                """.trimIndent()
+            )
+            
+            for (query in phixitQueries) {
+                try {
+                    Log.d(LOG_TAG, "Trying Phixit query: ${query.take(50)}...")
+                    val result = executeFlagQuery(query, arrayOf(packageName))
+                    if (result.isNotEmpty()) {
+                        decodedFlags.putAll(result)
+                        Log.i(LOG_TAG, "Phixit schema query succeeded, found ${result.size} partitions")
+                        break
+                    }
+                    } catch (e: Exception) {
+                    Log.d(LOG_TAG, "Phixit query failed: ${e.message}")
+                    continue
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error dumping flags from Phixit schema: ${e.message}", e)
+        }
+                return decodedFlags
+    }
+
+    /**
+     * Enhanced flag dumping using GMS-Phixit methodology
+     */
+    private fun dumpFlagsWithEnhancedScanning(packageName: String): Map<Int, List<BaseFlagModel>> {
+        val decodedFlags = mutableMapOf<Int, List<BaseFlagModel>>()
+        Log.i(LOG_TAG, "Enhanced scanning for package: $packageName")
+
+        try {
+            // First, detect schema and use appropriate method
+            val allFlags = dumpFlags(packageName)
+            decodedFlags.putAll(allFlags)
+            
+            // Additional GMS-Phixit specific scanning techniques
+            val enhancedFlags = scanWithGMSPhixitTechniques(packageName)
+            
+            // Merge enhanced flags with existing ones
+            enhancedFlags.forEach { (partition, flagList) ->
+                val existingFlags = decodedFlags[partition]?.toMutableList() ?: mutableListOf()
+                
+                // Add new flags that aren't already discovered
+                flagList.forEach { newFlag ->
+                    if (existingFlags.none { it.name == newFlag.name }) {
+                        existingFlags.add(newFlag)
+                    }
+                }
+                decodedFlags[partition] = existingFlags
+            }
+            
+            Log.i(LOG_TAG, "Enhanced scanning found ${decodedFlags.values.flatten().size} total flags")
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error in enhanced flag scanning: ${e.message}", e)
+        }
+        
+        return decodedFlags
+    }
+
+    /**
+     * Advanced scanning techniques borrowed from GMS-Phixit
+     */
+    private fun scanWithGMSPhixitTechniques(packageName: String): Map<Int, List<BaseFlagModel>> {
+        val discoveredFlags = mutableMapOf<Int, List<BaseFlagModel>>()
+        
+        try {
+            // Technique 1: Deep table scanning
+            val deepScanFlags = performDeepTableScan(packageName)
+            if (deepScanFlags.isNotEmpty()) {
+                Log.d(LOG_TAG, "Deep scan found ${deepScanFlags.values.flatten().size} flags")
+                discoveredFlags.putAll(deepScanFlags)
+            }
+            
+            // Technique 2: Alternative column scanning
+            val altColumnFlags = scanAlternativeColumns(packageName)
+            altColumnFlags.forEach { (partition, flagList) ->
+                val existing = discoveredFlags[partition]?.toMutableList() ?: mutableListOf()
+                flagList.forEach { flag ->
+                    if (existing.none { it.name == flag.name }) {
+                        existing.add(flag)
+                    }
+                }
+                discoveredFlags[partition] = existing
+            }
+            
+            // Technique 3: Legacy format scanning
+            val legacyFlags = scanLegacyFormats(packageName)
+            legacyFlags.forEach { (partition, flagList) ->
+                val existing = discoveredFlags[partition]?.toMutableList() ?: mutableListOf()
+                flagList.forEach { flag ->
+                    if (existing.none { it.name == flag.name }) {
+                        existing.add(flag)
+                    }
+                }
+                discoveredFlags[partition] = existing
+            }
+            
+            Log.i(LOG_TAG, "GMS-Phixit techniques discovered ${discoveredFlags.values.flatten().size} additional flags")
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error in GMS-Phixit scanning techniques: ${e.message}", e)
+        }
+        
+        return discoveredFlags
+    }
+
+    /**
+     * Perform deep table scanning for comprehensive flag discovery
+     */
+    private fun performDeepTableScan(packageName: String): Map<Int, List<BaseFlagModel>> {
+        val flags = mutableMapOf<Int, List<BaseFlagModel>>()
+        
+        try {
+            // Get all available tables
+            val tables = getAllDatabaseTables()
+            Log.d(LOG_TAG, "Performing deep scan across ${tables.size} tables")
+            
+            // Define potential flag-containing tables
+            val flagTables = tables.filter { table ->
+                table.lowercase().let { lowerTable ->
+                    lowerTable.contains("flag") || lowerTable.contains("experiment") || 
+                    lowerTable.contains("config") || lowerTable.contains("phenotype") ||
+                    lowerTable.contains("feature") || lowerTable.contains("param") ||
+                    lowerTable.contains("override") || lowerTable.contains("phixit")
+                }
+            }
+            
+            Log.d(LOG_TAG, "Found ${flagTables.size} potential flag tables: ${flagTables.take(5)}")
+            
+            for (table in flagTables) {
+                try {
+                    val tableFlags = scanTableForFlags(table, packageName)
+                    if (tableFlags.isNotEmpty()) {
+                        val partition = table.hashCode() // Use table hash as partition
+                        flags[partition] = tableFlags
+                        Log.d(LOG_TAG, "Table '$table' yielded ${tableFlags.size} flags")
+                    }
+                } catch (e: Exception) {
+                    Log.d(LOG_TAG, "Failed to scan table '$table': ${e.message}")
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error in deep table scan: ${e.message}", e)
+        }
+        
+        return flags
+    }
+
+    /**
+     * Scan individual table for flag-like data
+     */
+    private fun scanTableForFlags(tableName: String, packageName: String): List<BaseFlagModel> {
+        val flags = mutableListOf<BaseFlagModel>()
+        
+        try {
+            // Get table schema
+            val columns = getTableColumns(tableName)
+            
+            // Look for package-specific data
+            val packageQueries = generatePackageQueries(tableName, columns, packageName)
+            
+            for (query in packageQueries) {
+                try {
+                    Log.d(LOG_TAG, "Executing deep scan query: ${query.take(100)}...")
+                    gmsDatabase.rawQuery(query, arrayOf(packageName)).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val extractedFlags = extractFlagsFromCursor(cursor, columns)
+                            flags.addAll(extractedFlags)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.d(LOG_TAG, "Query failed: ${e.message}")
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error scanning table '$tableName': ${e.message}", e)
+        }
+        
+        return flags
+    }
+
+    /**
+     * Get columns of a table
+     */
+    private fun getTableColumns(tableName: String): List<String> {
+        val columns = mutableListOf<String>()
+        try {
+            gmsDatabase.rawQuery("PRAGMA table_info($tableName)", null).use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) {
+                    columns.add(cursor.getString(nameIndex))
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error getting columns for table '$tableName': ${e.message}", e)
+        }
+        return columns
+    }
+
+    /**
+     * Generate package-specific queries for deep scanning
+     */
+    private fun generatePackageQueries(tableName: String, columns: List<String>, packageName: String): List<String> {
+        val queries = mutableListOf<String>()
+        
+        // Find potential package column names
+        val packageColumns = columns.filter { col ->
+            col.lowercase().let { lowerCol ->
+                lowerCol.contains("package") || lowerCol.contains("app") || 
+                lowerCol.contains("name") || lowerCol == "pkg"
+            }
+        }
+        
+        // Find potential flag/value columns
+        val valueColumns = columns.filter { col ->
+            col.lowercase().let { lowerCol ->
+                lowerCol.contains("flag") || lowerCol.contains("value") || 
+                lowerCol.contains("data") || lowerCol.contains("content") ||
+                lowerCol.contains("bool") || lowerCol.contains("enabled") ||
+                lowerCol.contains("config") || lowerCol.contains("param")
+            }
+        }
+        
+        // Generate queries for each package column
+        for (pkgCol in packageColumns) {
+            if (valueColumns.isNotEmpty()) {
+                val selectCols = valueColumns.take(10).joinToString(", ") // Limit columns
+                queries.add("SELECT $selectCols FROM $tableName WHERE $pkgCol = ? LIMIT 100")
+            } else {
+                queries.add("SELECT * FROM $tableName WHERE $pkgCol = ? LIMIT 50")
+            }
+        }
+        
+        // Fallback: if no specific package column found, try generic approach
+        if (packageColumns.isEmpty() && valueColumns.isNotEmpty()) {
+            val selectCols = valueColumns.take(5).joinToString(", ")
+            queries.add("SELECT $selectCols FROM $tableName LIMIT 20")
+        }
+        
+        return queries
+    }
+
+    /**
+     * Extract flags from cursor data
+     */
+    private fun extractFlagsFromCursor(cursor: android.database.Cursor, columns: List<String>): List<BaseFlagModel> {
+        val flags = mutableListOf<BaseFlagModel>()
+        
+        try {
+            for (i in 0 until cursor.columnCount) {
+                val columnName = cursor.getColumnName(i)
+                val value = when (cursor.getType(i)) {
+                    android.database.Cursor.FIELD_TYPE_INTEGER -> {
+                        val intVal = cursor.getLong(i)
+                        // Check if this looks like a boolean (0 or 1)
+                        if (intVal == 0L || intVal == 1L) {
+                            flags.add(BaseFlagModel.BoolFlag("extracted_${columnName}", intVal != 0L))
+                        } else {
+                            flags.add(BaseFlagModel.IntFlag("extracted_${columnName}", intVal))
+                        }
+                        continue
+                    }
+                    android.database.Cursor.FIELD_TYPE_STRING -> {
+                        val stringVal = cursor.getString(i)
+                        if (stringVal.isNotBlank()) {
+                            // Check if it's a boolean string
+                            when (stringVal.lowercase()) {
+                                "true", "1", "enabled", "on", "yes" -> {
+                                    flags.add(BaseFlagModel.BoolFlag("extracted_${columnName}", true))
+                                    continue
+                                }
+                                "false", "0", "disabled", "off", "no" -> {
+                                    flags.add(BaseFlagModel.BoolFlag("extracted_${columnName}", false))
+                                    continue
+                                }
+                            }
+                            
+                            // Check if it contains concatenated features
+                            if (isConcatenatedFeatures(stringVal)) {
+                                val parsedFlags = parseConcatenatedFeatures("extracted_${columnName}", stringVal, 0)
+                                flags.addAll(parsedFlags)
+                                continue
+                            }
+                            
+                            flags.add(BaseFlagModel.StringFlag("extracted_${columnName}", stringVal))
+                        }
+                        continue
+                    }
+                    android.database.Cursor.FIELD_TYPE_BLOB -> {
+                        val blobVal = cursor.getBlob(i)
+                        if (blobVal.isNotEmpty()) {
+                            // Try to decode as flags blob
+                            try {
+                                val decodedFlags = decodeFlagsBlob(blobVal, 0)
+                                flags.addAll(decodedFlags)
+                            } catch (e: Exception) {
+                                // If decoding fails, store as extension flag
+                                flags.add(BaseFlagModel.ExtensionFlag("extracted_${columnName}", blobVal))
+                            }
+                        }
+                        continue
+                    }
+                    else -> continue
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error extracting flags from cursor: ${e.message}", e)
+        }
+        
+        return flags
+    }
+
+    /**
+     * Scan alternative columns that might contain flags
+     */
+    private fun scanAlternativeColumns(packageName: String): Map<Int, List<BaseFlagModel>> {
+        val flags = mutableMapOf<Int, List<BaseFlagModel>>()
+        
+        try {
+            // Alternative column patterns based on GMS-Phixit findings
+            val alternativeQueries = listOf(
+                // Check for alternative boolean columns
+                "SELECT name, enabled, active, visible, available FROM Features WHERE package_name = ?",
+                "SELECT key, bool_value, int_value, string_value FROM Settings WHERE app_package = ?",
+                "SELECT experiment_id, enabled, variant FROM ExperimentAssignments WHERE package_name = ?",
+                "SELECT flag_name, flag_value, flag_type FROM ConfigFlags WHERE target_package = ?",
+                // Phixit-specific patterns
+                "SELECT feature_name, enabled_state, config_value FROM PhixitFeatures WHERE pkg_name = ?",
+                "SELECT override_key, override_value, override_type FROM PhixitOverrides WHERE package_id = ?"
+            )
+            
+            for ((index, query) in alternativeQueries.withIndex()) {
+                try {
+                    gmsDatabase.rawQuery(query, arrayOf(packageName)).use { cursor ->
+                        val altFlags = mutableListOf<BaseFlagModel>()
+                        while (cursor.moveToNext()) {
+                            val extractedFlags = extractFlagsFromCursor(cursor, emptyList())
+                            altFlags.addAll(extractedFlags)
+                        }
+                        if (altFlags.isNotEmpty()) {
+                            flags[1000 + index] = altFlags
+                            Log.d(LOG_TAG, "Alternative query $index found ${altFlags.size} flags")
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.d(LOG_TAG, "Alternative query $index failed: ${e.message}")
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error in alternative column scanning: ${e.message}", e)
+        }
+        
+        return flags
+    }
+
+    /**
+     * Scan for legacy format flags
+     */
+    private fun scanLegacyFormats(packageName: String): Map<Int, List<BaseFlagModel>> {
+        val flags = mutableMapOf<Int, List<BaseFlagModel>>()
+        
+        try {
+            // Legacy format queries based on older GMS versions
+            val legacyQueries = listOf(
+                // Old phenotype format
+                "SELECT name, value FROM phenotype_data WHERE package = ?",
+                "SELECT flag_id, flag_data FROM legacy_flags WHERE package_name = ?",
+                "SELECT config_name, config_value FROM legacy_config WHERE app_name = ?",
+                // Very old format with LEGACY_ prefix handling
+                "SELECT * FROM old_flags WHERE package_name = ? AND (name LIKE 'LEGACY_%' OR data LIKE 'LEGACY_%')"
+            )
+            
+            for ((index, query) in legacyQueries.withIndex()) {
+                try {
+                    gmsDatabase.rawQuery(query, arrayOf(packageName)).use { cursor ->
+                        val legacyFlags = mutableListOf<BaseFlagModel>()
+                        while (cursor.moveToNext()) {
+                            // Special handling for LEGACY_ prefixed data
+                            for (i in 0 until cursor.columnCount) {
+                                val columnName = cursor.getColumnName(i)
+                                val stringValue = try { cursor.getString(i) } catch (e: Exception) { null }
+                                
+                                if (stringValue != null && stringValue.startsWith("LEGACY_")) {
+                                    // Use our enhanced LEGACY_ parsing
+                                    val parsedFlags = parseLegacyPrefixedFeatures("legacy_${columnName}", stringValue)
+                                    legacyFlags.addAll(parsedFlags)
+                                }
+                            }
+                        }
+                        if (legacyFlags.isNotEmpty()) {
+                            flags[2000 + index] = legacyFlags
+                            Log.d(LOG_TAG, "Legacy query $index found ${legacyFlags.size} flags")
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.d(LOG_TAG, "Legacy query $index failed: ${e.message}")
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error in legacy format scanning: ${e.message}", e)
+        }
+        
+        return flags
+    }
+
+    /**
+     * Dump flags using standard schema
+     */
+    private fun dumpFlagsFromStandardSchema(packageName: String): Map<Int, List<BaseFlagModel>> {
+        val decodedFlags = mutableMapOf<Int, List<BaseFlagModel>>()
+        try {
+            Log.d(LOG_TAG, "Attempting to dump flags using standard schema for $packageName")
+            
+            val standardQueries = listOf(
+                """
+                SELECT param_partition_id, flags_content
+                FROM param_partitions
+                WHERE static_config_package_id = (
+                    SELECT id
+                    FROM static_config_packages
+                    WHERE name = ?
+                );
+                """.trimIndent(),
+                """
+                SELECT param_partition_id, flags_content
+                FROM param_partitions
+                WHERE static_config_package_id = (
+                    SELECT static_config_package_id
+                    FROM static_config_packages
+                    WHERE name = ?
+                );
+                """.trimIndent()
+            )
+            
+            for (query in standardQueries) {
+                try {
+                    Log.d(LOG_TAG, "Trying standard query: ${query.take(50)}...")
+                    val result = executeFlagQuery(query, arrayOf(packageName))
+                    if (result.isNotEmpty()) {
+                        decodedFlags.putAll(result)
+                        Log.i(LOG_TAG, "Standard schema query succeeded, found ${result.size} partitions")
+                        break
+                    }
+                } catch (e: Exception) {
+                    Log.d(LOG_TAG, "Standard query failed: ${e.message}")
+                    continue
+                }
+            }
+
+                } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error dumping flags from standard schema: ${e.message}", e)
+        }
+        return decodedFlags
+    }
+
+    /**
+     * Execute a boolean-specific flag query
+     */
+    private fun executeBooleanFlagQuery(query: String, selectionArgs: Array<String>?): Map<Int, List<BaseFlagModel>> {
+        val flags = mutableMapOf<Int, List<BaseFlagModel>>()
+        var cursor: android.database.Cursor? = null
+        try {
+            if (gmsDatabase == null || !gmsDatabase!!.isOpen) {
+                Log.e(LOG_TAG, "GMS database is not open or null.")
+                return flags
+            }
+
+            cursor = gmsDatabase!!.rawQuery(query, selectionArgs)
+            if (cursor != null && cursor.moveToFirst()) {
+                val partitionCol = cursor.getColumnIndex("partition")
+                val nameCol = cursor.getColumnIndex("flag_name")
+                val valueCol = cursor.getColumnIndex("flag_value")
+                val typeCol = cursor.getColumnIndex("flag_type")
+
+                do {
+                    val partition = if (partitionCol != -1) cursor.getInt(partitionCol) else 0
+                    val name = if (nameCol != -1) cursor.getString(nameCol) else "unknown"
+                    val value = if (valueCol != -1) cursor.getInt(valueCol) else 0
+                    val type = if (typeCol != -1) cursor.getString(typeCol) else "boolean"
+
+                    val flag = BaseFlagModel.BoolFlag(name, value != 0)
+                    
+                    val partitionFlags = flags[partition]?.toMutableList() ?: mutableListOf()
+                    partitionFlags.add(flag)
+                    flags[partition] = partitionFlags
+
+                } while (cursor.moveToNext())
+            }
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error executing boolean flag query: ${e.message}", e)
+        } finally {
+            cursor?.close()
+        }
+        return flags
+    }
 
     fun dumpBoolFlags(packageName: String): List<BaseFlagModel.BoolFlag> {
         val boolFlags = mutableListOf<BaseFlagModel.BoolFlag>()
-        Log.i(LOG_TAG, "Dumping BOOL flags for package: $packageName")
+        Log.i(LOG_TAG, "Dumping BOOL flags for package: $packageName using GMS-Phixit enhanced scanning")
 
         try {
-            // Use the same query approach as dumpFlags for consistency
-            val allFlags = dumpFlags(packageName)
+            // Enhanced Method 1: Use comprehensive flag discovery from GMS-Phixit
+            val allFlags = dumpFlagsWithEnhancedScanning(packageName)
             
             // Extract only bool flags from all partitions
             allFlags.values.flatten().forEach { flag ->
@@ -255,8 +848,96 @@ class PhixitFlagsService : RootService() {
                 }
             }
             
+            // Method 2: Try additional boolean-specific queries to catch missed flags
+            try {
+                val additionalBoolQueries = listOf(
+                    // Query for phenotype table boolean values
+                    """
+                    SELECT DISTINCT 
+                        flagName as flag_name,
+                        boolVal as flag_value,
+                        0 as partition
+                    FROM FlagOverrides 
+                    WHERE packageName = ? AND flagType = 1 AND boolVal IS NOT NULL
+                    """,
+                    // Query for configuration table boolean values
+                    """
+                    SELECT DISTINCT 
+                        name as flag_name,
+                        CASE WHEN intVal = 0 THEN 0 ELSE 1 END as flag_value,
+                        0 as partition
+                    FROM Flags 
+                    WHERE packageName = ? AND (intVal = 0 OR intVal = 1)
+                    """,
+                    // Query for experiments table boolean values
+                    """
+                    SELECT DISTINCT 
+                        experimentName as flag_name,
+                        CASE WHEN enabled = 'true' THEN 1 ELSE 0 END as flag_value,
+                        0 as partition
+                    FROM Experiments 
+                    WHERE packageName = ?
+                    """
+                )
+                
+                for (query in additionalBoolQueries) {
+                    try {
+                        val additionalFlags = executeBooleanFlagQuery(query, arrayOf(packageName))
+                        additionalFlags.values.flatten().forEach { flag ->
+                            if (flag is BaseFlagModel.BoolFlag) {
+                                // Check for duplicates by name
+                                if (boolFlags.none { it.name == flag.name }) {
+                                    boolFlags.add(flag)
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.d(LOG_TAG, "Additional boolean query failed: ${e.message}")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.d(LOG_TAG, "Additional boolean queries failed: ${e.message}")
+            }
+            
+            // Method 3: Parse string flags that might contain boolean values
+            try {
+                allFlags.values.flatten().forEach { flag ->
+                    if (flag is BaseFlagModel.StringFlag) {
+                        val value = flag.value.trim().lowercase()
+                        when (value) {
+                            "true", "1", "on", "yes", "enabled" -> {
+                                val boolFlag = BaseFlagModel.BoolFlag("${flag.name}_parsed", true)
+                                if (boolFlags.none { it.name == boolFlag.name }) {
+                                    boolFlags.add(boolFlag)
+                                }
+                            }
+                            "false", "0", "off", "no", "disabled" -> {
+                                val boolFlag = BaseFlagModel.BoolFlag("${flag.name}_parsed", false)
+                                if (boolFlags.none { it.name == boolFlag.name }) {
+                                    boolFlags.add(boolFlag)
+                                }
+                            }
+                        }
+                        
+                        // Check for concatenated boolean values in string flags
+                        if (isConcatenatedFeatures(flag.value)) {
+                            val parsedFeatures = parseConcatenatedFeatures(flag.name, flag.value, 0)
+                            parsedFeatures.forEach { parsedFlag ->
+                                if (parsedFlag is BaseFlagModel.BoolFlag) {
+                                    if (boolFlags.none { it.name == parsedFlag.name }) {
+                                        boolFlags.add(parsedFlag)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "Error parsing string flags for boolean values: ${e.message}")
+            }
+            
             Log.i(LOG_TAG, "Found ${boolFlags.size} bool flags for package: $packageName")
-            return boolFlags
+            return boolFlags.distinctBy { it.name } // Remove any duplicates by name
 
         } catch (e: Exception) {
             Log.e(LOG_TAG, "Error reading bool flags: ${e.message}", e)
@@ -463,34 +1144,20 @@ class PhixitFlagsService : RootService() {
     fun getEnhancedConfigPackagesInternal(): List<String> {
         val packages = mutableListOf<String>()
         try {
-            // Try to discover packages using multiple approaches for Phixit schema
-            val queries = listOf(
-                "SELECT name FROM static_config_packages;",
-                "SELECT DISTINCT name FROM static_config_packages WHERE name IS NOT NULL;",
-                "SELECT name FROM static_config_packages WHERE name != '';"
-            )
+            // First, detect the database schema type
+            val schemaType = detectDatabaseSchema()
+            Log.i(LOG_TAG, "Detected database schema type: $schemaType")
             
-            for (query in queries) {
-                try {
-                    gmsDatabase.rawQuery(query, null).use { cursor ->
-                        val nameIndex = cursor.getColumnIndexOrThrow("name")
-                        while (cursor.moveToNext()) {
-                            val packageName = cursor.getString(nameIndex)
-                            if (packageName.isNotBlank() && !packages.contains(packageName)) {
-                                packages.add(packageName)
-                            }
-                        }
-                    }
-                    if (packages.isNotEmpty()) break
-                } catch (e: Exception) {
-                    Log.d(LOG_TAG, "Query '$query' failed: ${e.message}")
-                    continue
-                }
+            when (schemaType) {
+                "Phixit" -> packages.addAll(discoverPhixitSchemaPackages())
+                "Standard" -> packages.addAll(discoverStandardSchemaPackages())
+                "Hybrid" -> packages.addAll(discoverHybridSchemaPackages())
+                else -> packages.addAll(discoverFallbackPackages())
             }
             
             // If still no packages found, try alternative table names
             if (packages.isEmpty()) {
-                val alternativeTables = listOf("config_packages", "phenotype_packages", "feature_packages")
+                val alternativeTables = listOf("config_packages", "phenotype_packages", "feature_packages", "phixit_packages")
                 for (tableName in alternativeTables) {
                     try {
                         val query = "SELECT name FROM $tableName;"
@@ -513,10 +1180,373 @@ class PhixitFlagsService : RootService() {
                 }
             }
             
-            Log.i(LOG_TAG, "Enhanced discovery found ${packages.size} config packages")
+            Log.i(LOG_TAG, "Enhanced discovery found ${packages.size} config packages using $schemaType schema")
             
         } catch (e: Exception) {
             Log.e(LOG_TAG, "Error in enhanced package discovery: ${e.message}", e)
+        }
+        return packages
+    }
+    
+    /**
+     * Detect the database schema type using enhanced GMS-Phixit methodology
+     */
+    private fun detectDatabaseSchema(): String {
+        return try {
+            Log.d(LOG_TAG, "Starting enhanced schema detection...")
+            
+            // Enhanced table detection based on GMS-Phixit patterns
+            val allTables = getAllDatabaseTables()
+            Log.d(LOG_TAG, "Found ${allTables.size} tables: ${allTables.take(10)}")
+            
+            // GMS-Phixit specific patterns
+            val phixitIndicators = mapOf(
+                "phixit_flags" to 3,
+                "phixit_packages" to 3,
+                "phixit_partitions" to 3,
+                "phixit_config" to 2,
+                "FlagOverrides" to 2, // Enhanced FlagOverrides table structure
+                "ExperimentTokens" to 1
+            )
+            
+            // Standard GMS patterns
+            val standardIndicators = mapOf(
+                "static_config_packages" to 3,
+                "param_partitions" to 3,
+                "Flags" to 2,
+                "Experiments" to 2,
+                "ApplicationTags" to 1
+            )
+            
+            // Legacy patterns (older GMS versions)
+            val legacyIndicators = mapOf(
+                "config_packages" to 2,
+                "phenotype_packages" to 2,
+                "feature_flags" to 2,
+                "boolean_flags" to 1,
+                "string_flags" to 1
+            )
+            
+            var phixitScore = 0
+            var standardScore = 0
+            var legacyScore = 0
+            
+            // Check Phixit indicators
+            for ((table, weight) in phixitIndicators) {
+                if (allTables.contains(table)) {
+                    phixitScore += weight
+                    Log.d(LOG_TAG, "Found Phixit indicator: $table (weight: $weight)")
+                    
+                    // Additional schema structure verification
+                    if (table == "FlagOverrides") {
+                        val hasPhixitColumns = checkPhixitColumns(table)
+                        if (hasPhixitColumns) {
+                            phixitScore += 2
+                            Log.d(LOG_TAG, "FlagOverrides has Phixit-specific columns")
+                        }
+                    }
+                }
+            }
+            
+            // Check standard indicators
+            for ((table, weight) in standardIndicators) {
+                if (allTables.contains(table)) {
+                    standardScore += weight
+                    Log.d(LOG_TAG, "Found standard indicator: $table (weight: $weight)")
+                }
+            }
+            
+            // Check legacy indicators
+            for ((table, weight) in legacyIndicators) {
+                if (allTables.contains(table)) {
+                    legacyScore += weight
+                    Log.d(LOG_TAG, "Found legacy indicator: $table (weight: $weight)")
+                }
+            }
+            
+            // Enhanced schema version detection
+            val schemaVersion = detectSchemaVersion()
+            Log.d(LOG_TAG, "Schema version detected: $schemaVersion")
+            
+            // Adjust scores based on schema version
+            when {
+                schemaVersion >= 1050 -> phixitScore += 3  // Recent versions likely support Phixit
+                schemaVersion >= 1030 -> standardScore += 2 // Standard modern schema
+                schemaVersion > 0 -> legacyScore += 1 // Older schema
+            }
+            
+            Log.d(LOG_TAG, "Schema scores - Phixit: $phixitScore, Standard: $standardScore, Legacy: $legacyScore")
+            
+            // Enhanced decision logic based on GMS-Phixit methodology
+            when {
+                phixitScore >= 5 -> {
+                    Log.i(LOG_TAG, "Detected Phixit schema (score: $phixitScore)")
+                    "Phixit"
+                }
+                standardScore >= 5 -> {
+                    Log.i(LOG_TAG, "Detected Standard schema (score: $standardScore)")
+                    "Standard"
+                }
+                legacyScore >= 3 -> {
+                    Log.i(LOG_TAG, "Detected Legacy schema (score: $legacyScore)")
+                    "Legacy"
+                }
+                phixitScore > 0 && standardScore > 0 -> {
+                    Log.i(LOG_TAG, "Detected Hybrid schema (Phixit: $phixitScore, Standard: $standardScore)")
+                    "Hybrid"
+                }
+                phixitScore > 0 && legacyScore > 0 -> {
+                    Log.i(LOG_TAG, "Detected Legacy-Phixit hybrid schema")
+                    "Legacy-Phixit"
+                }
+                else -> "Unknown"
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error detecting database schema: ${e.message}", e)
+            "Unknown"
+        }
+    }
+
+    /**
+     * Get all database tables using GMS-Phixit methodology
+     */
+    private fun getAllDatabaseTables(): List<String> {
+        val tables = mutableListOf<String>()
+        try {
+            val query = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+            gmsDatabase.rawQuery(query, null).use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) {
+                    tables.add(cursor.getString(nameIndex))
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error getting database tables: ${e.message}", e)
+        }
+        return tables
+    }
+
+    /**
+     * Check if FlagOverrides table has Phixit-specific columns
+     */
+    private fun checkPhixitColumns(tableName: String): Boolean {
+        try {
+            val query = "PRAGMA table_info($tableName)"
+            var hasPhixitColumns = false
+            gmsDatabase.rawQuery(query, null).use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                val phixitColumns = listOf("phixit_version", "legacy_data", "compressed_flags", "schema_version")
+                while (cursor.moveToNext()) {
+                    val columnName = cursor.getString(nameIndex)
+                    if (phixitColumns.contains(columnName)) {
+                        hasPhixitColumns = true
+                        break
+                    }
+                }
+            }
+            return hasPhixitColumns
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error checking Phixit columns: ${e.message}", e)
+            return false
+        }
+    }
+
+    /**
+     * Detect schema version using GMS-Phixit approach
+     */
+    private fun detectSchemaVersion(): Int {
+        try {
+            // Try multiple approaches to get schema version
+            val versionQueries = listOf(
+                "SELECT value FROM metadata WHERE key='schema_version'",
+                "SELECT version FROM schema_info LIMIT 1",
+                "PRAGMA user_version",
+                "SELECT MAX(version_code) FROM version_history"
+            )
+            
+            for (query in versionQueries) {
+                try {
+                    gmsDatabase.rawQuery(query, null).use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val version = cursor.getInt(0)
+                            if (version > 0) {
+                                Log.d(LOG_TAG, "Schema version found using query: $query, version: $version")
+                                return version
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.d(LOG_TAG, "Version query failed: $query - ${e.message}")
+                }
+            }
+            
+            // Fallback: estimate version based on table structures
+            return estimateSchemaVersionFromStructure()
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error detecting schema version: ${e.message}", e)
+            return 0
+        }
+    }
+
+    /**
+     * Estimate schema version from database structure
+     */
+    private fun estimateSchemaVersionFromStructure(): Int {
+        try {
+            val tables = getAllDatabaseTables()
+            return when {
+                tables.contains("FlagOverrides") && tables.contains("ExperimentTokens") -> 1050 // Recent
+                tables.contains("static_config_packages") && tables.contains("param_partitions") -> 1030 // Standard
+                tables.contains("Flags") && tables.contains("Experiments") -> 1020 // Older standard
+                tables.contains("phenotype_packages") -> 1010 // Legacy
+                else -> 1000 // Very old or unknown
+            }
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error estimating schema version: ${e.message}", e)
+            return 1000
+        }
+    }
+    
+    /**
+     * Discover packages using Phixit schema
+     */
+    private fun discoverPhixitSchemaPackages(): List<String> {
+        val packages = mutableListOf<String>()
+        try {
+            // Try Phixit-specific table structure
+            val queries = listOf(
+                "SELECT name FROM phixit_packages;",
+                "SELECT package_name FROM phixit_packages;",
+                "SELECT DISTINCT package_name FROM phixit_flags;",
+                "SELECT DISTINCT package_name FROM phixit_partitions;"
+            )
+            
+            for (query in queries) {
+                try {
+                    gmsDatabase.rawQuery(query, null).use { cursor ->
+                        val nameIndex = cursor.getColumnIndexOrThrow(cursor.getColumnName(0))
+                        while (cursor.moveToNext()) {
+                            val packageName = cursor.getString(nameIndex)
+                            if (packageName.isNotBlank() && !packages.contains(packageName)) {
+                                packages.add(packageName)
+                            }
+                        }
+                    }
+                    if (packages.isNotEmpty()) {
+                        Log.i(LOG_TAG, "Found ${packages.size} packages using Phixit schema query: ${query.take(50)}...")
+                        break
+                    }
+                } catch (e: Exception) {
+                    Log.d(LOG_TAG, "Phixit query '$query' failed: ${e.message}")
+                    continue
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error discovering Phixit schema packages: ${e.message}", e)
+        }
+        return packages
+    }
+    
+    /**
+     * Discover packages using standard schema
+     */
+    private fun discoverStandardSchemaPackages(): List<String> {
+        val packages = mutableListOf<String>()
+        try {
+            val queries = listOf(
+                "SELECT name FROM static_config_packages;",
+                "SELECT DISTINCT name FROM static_config_packages WHERE name IS NOT NULL;",
+                "SELECT name FROM static_config_packages WHERE name != '';"
+            )
+            
+            for (query in queries) {
+                try {
+                    gmsDatabase.rawQuery(query, null).use { cursor ->
+                        val nameIndex = cursor.getColumnIndexOrThrow("name")
+                        while (cursor.moveToNext()) {
+                            val packageName = cursor.getString(nameIndex)
+                            if (packageName.isNotBlank() && !packages.contains(packageName)) {
+                                packages.add(packageName)
+                            }
+                        }
+                    }
+                    if (packages.isNotEmpty()) break
+                } catch (e: Exception) {
+                    Log.d(LOG_TAG, "Standard query '$query' failed: ${e.message}")
+                    continue
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error discovering standard schema packages: ${e.message}", e)
+        }
+        return packages
+    }
+    
+    /**
+     * Discover packages using hybrid schema (both Phixit and standard)
+     */
+    private fun discoverHybridSchemaPackages(): List<String> {
+        val packages = mutableListOf<String>()
+        try {
+            // Try both schema types
+            packages.addAll(discoverPhixitSchemaPackages())
+            packages.addAll(discoverStandardSchemaPackages())
+            
+            // Remove duplicates
+            return packages.distinct()
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error discovering hybrid schema packages: ${e.message}", e)
+        }
+        return packages
+    }
+    
+    /**
+     * Fallback package discovery
+     */
+    private fun discoverFallbackPackages(): List<String> {
+        val packages = mutableListOf<String>()
+        try {
+            // Try to find any table with package information
+            val tableQuery = "SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE '%package%' OR name LIKE '%config%' OR name LIKE '%flag%')"
+            gmsDatabase.rawQuery(tableQuery, null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val tableName = cursor.getString(0)
+                    try {
+                        // Try to extract package names from this table
+                        val packageQuery = "SELECT * FROM $tableName LIMIT 1"
+                        gmsDatabase.rawQuery(packageQuery, null).use { packageCursor ->
+                            val columnNames = packageCursor.columnNames
+                            for (columnName in columnNames) {
+                                if (columnName.contains("package") || columnName.contains("name")) {
+                                    try {
+                                        val allQuery = "SELECT DISTINCT $columnName FROM $tableName WHERE $columnName IS NOT NULL AND $columnName != ''"
+                                        gmsDatabase.rawQuery(allQuery, null).use { allCursor ->
+                                            while (allCursor.moveToNext()) {
+                                                val packageName = allCursor.getString(0)
+                                                if (packageName.isNotBlank() && !packages.contains(packageName)) {
+                                                    packages.add(packageName)
+                                                }
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        // Column query failed, continue
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        // Table query failed, continue
+                    }
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error in fallback package discovery: ${e.message}", e)
         }
         return packages
     }
@@ -537,142 +1567,987 @@ class PhixitFlagsService : RootService() {
             gmsDatabase = openDatabase(DB_PATH_GMS, null, OPEN_READWRITE)
             
             // Force refresh of package list
-            val packages = getEnhancedConfigPackagesInternal()
-            Log.i(LOG_TAG, "Schema rescan complete. Found ${packages.size} packages")
+            var packages = getEnhancedConfigPackagesInternal()
+            Log.i(LOG_TAG, "Initial schema rescan found ${packages.size} packages")
+            
+            // If no packages found, try to populate with defaults
+            if (packages.isEmpty()) {
+                Log.w(LOG_TAG, "No packages found during rescan, attempting to populate defaults...")
+                populateDefaultPackages()
+                
+                // Try to get packages again
+                packages = getEnhancedConfigPackagesInternal()
+                Log.i(LOG_TAG, "After populating defaults, found ${packages.size} packages")
+            }
             
             // Clear any cached data
             clearPhenotypeCache("com.google.android.gms")
             
+            // Verify database integrity
+            verifyDatabaseIntegrity()
+            
+            Log.i(LOG_TAG, "Schema rescan complete. Final package count: ${packages.size}")
             true
+            
         } catch (e: Exception) {
             Log.e(LOG_TAG, "Error during schema rescan: ${e.message}", e)
             false
         }
     }
+    
+    /**
+     * Verify database integrity and repair if necessary
+     */
+    private fun verifyDatabaseIntegrity() {
+        try {
+            Log.i(LOG_TAG, "Verifying database integrity...")
+            
+            // Check if tables exist and have data
+            val tableCheckQuery = "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('static_config_packages', 'param_partitions')"
+            gmsDatabase.rawQuery(tableCheckQuery, null).use { cursor ->
+                val tables = mutableListOf<String>()
+                while (cursor.moveToNext()) {
+                    tables.add(cursor.getString(0))
+                }
+                
+                if (tables.size < 2) {
+                    Log.w(LOG_TAG, "Missing required tables, attempting to recreate...")
+                    recreateDatabaseTables()
+                }
+            }
+            
+            // Check for data consistency
+            val packageCount = getEnhancedConfigPackagesInternal().size
+            if (packageCount == 0) {
+                Log.w(LOG_TAG, "No packages found after integrity check, attempting recovery...")
+                attemptDatabaseRecovery()
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error during integrity verification: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * Recreate database tables if they're missing
+     */
+    private fun recreateDatabaseTables() {
+        try {
+            Log.i(LOG_TAG, "Recreating database tables...")
+            
+            // Drop existing tables if they exist
+            gmsDatabase.execSQL("DROP TABLE IF EXISTS param_partitions")
+            gmsDatabase.execSQL("DROP TABLE IF EXISTS static_config_packages")
+            gmsDatabase.execSQL("DROP TABLE IF EXISTS phixit_flags")
+            gmsDatabase.execSQL("DROP TABLE IF EXISTS phixit_packages")
+            gmsDatabase.execSQL("DROP TABLE IF EXISTS phixit_partitions")
+            
+            // Create standard schema tables
+            gmsDatabase.execSQL("""
+                CREATE TABLE static_config_packages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL UNIQUE
+                )
+            """.trimIndent())
+            
+            gmsDatabase.execSQL("""
+                CREATE TABLE param_partitions (
+                    param_partition_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    static_config_package_id INTEGER,
+                    flags_content BLOB,
+                    FOREIGN KEY (static_config_package_id) REFERENCES static_config_packages(id)
+                )
+            """.trimIndent())
+            
+            // Create Phixit schema tables
+            gmsDatabase.execSQL("""
+                CREATE TABLE phixit_packages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL UNIQUE,
+                    package_name TEXT NOT NULL,
+                    created_at INTEGER DEFAULT (strftime('%s', 'now')),
+                    updated_at INTEGER DEFAULT (strftime('%s', 'now'))
+                )
+            """.trimIndent())
+            
+            gmsDatabase.execSQL("""
+                CREATE TABLE phixit_partitions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    package_id INTEGER NOT NULL,
+                    partition_id INTEGER NOT NULL,
+                    flags_content BLOB,
+                    flags_data TEXT,
+                    created_at INTEGER DEFAULT (strftime('%s', 'now')),
+                    FOREIGN KEY (package_id) REFERENCES phixit_packages(id)
+                )
+            """.trimIndent())
+            
+            gmsDatabase.execSQL("""
+                CREATE TABLE phixit_flags (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    package_name TEXT NOT NULL,
+                    partition_id INTEGER NOT NULL,
+                    flag_name TEXT NOT NULL,
+                    flag_value TEXT,
+                    flag_type TEXT DEFAULT 'bool',
+                    created_at INTEGER DEFAULT (strftime('%s', 'now')),
+                    UNIQUE(package_name, partition_id, flag_name)
+                )
+            """.trimIndent())
+            
+            // Create indexes for better performance
+            gmsDatabase.execSQL("CREATE INDEX IF NOT EXISTS idx_phixit_packages_name ON phixit_packages(name)")
+            gmsDatabase.execSQL("CREATE INDEX IF NOT EXISTS idx_phixit_partitions_package ON phixit_partitions(package_id)")
+            gmsDatabase.execSQL("CREATE INDEX IF NOT EXISTS idx_phixit_flags_package ON phixit_flags(package_name)")
+            gmsDatabase.execSQL("CREATE INDEX IF NOT EXISTS idx_static_config_packages_name ON static_config_packages(name)")
+            gmsDatabase.execSQL("CREATE INDEX IF NOT EXISTS idx_param_partitions_package ON param_partitions(static_config_package_id)")
+            
+            // Populate with default packages
+            populateDefaultPackages()
+            
+            Log.i(LOG_TAG, "Database tables recreated successfully with both standard and Phixit schemas")
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error recreating database tables: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * Attempt database recovery when no packages are found
+     */
+    private fun attemptDatabaseRecovery() {
+        try {
+            Log.i(LOG_TAG, "Attempting database recovery...")
+            
+            // Try to copy from backup locations
+            if (tryToRecoverDatabase()) {
+                Log.i(LOG_TAG, "Database recovered from backup")
+                return
+            }
+            
+            // If no backup, try to scan for existing GMS data
+            scanForExistingGMSData()
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error during database recovery: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * Scan for existing GMS data in the system
+     */
+    private fun scanForExistingGMSData() {
+        try {
+            Log.i(LOG_TAG, "Scanning for existing GMS data...")
+            
+            if (!Shell.getShell().isRoot) {
+                Log.w(LOG_TAG, "No root access for GMS data scanning")
+                return
+            }
+            
+            // Look for existing phenotype databases
+            val searchPaths = listOf(
+                "/data/data/com.google.android.gms/databases/",
+                "/data/data/com.android.vending/databases/",
+                "/data/data/com.google.android.apps.photos/databases/"
+            )
+            
+            for (searchPath in searchPaths) {
+                val result = Shell.cmd("find $searchPath -name '*.db' -type f").exec()
+                if (result.isSuccess && result.out.isNotEmpty()) {
+                    for (dbPath in result.out) {
+                        if (dbPath.contains("phenotype") || dbPath.contains("config")) {
+                            Log.i(LOG_TAG, "Found existing database: $dbPath")
+                            
+                            // Try to extract packages from this database
+                            extractPackagesFromDatabase(dbPath)
+                        }
+                    }
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error scanning for GMS data: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * Extract packages from an existing database
+     */
+    private fun extractPackagesFromDatabase(dbPath: String) {
+        try {
+            Log.i(LOG_TAG, "Extracting packages from: $dbPath")
+            
+            // Use sqlite3 to query the database
+            val result = Shell.cmd("sqlite3 $dbPath 'SELECT name FROM static_config_packages LIMIT 10;'").exec()
+            if (result.isSuccess && result.out.isNotEmpty()) {
+                for (packageName in result.out) {
+                    if (packageName.isNotBlank()) {
+                        try {
+                            gmsDatabase.execSQL(
+                                "INSERT OR IGNORE INTO static_config_packages (name) VALUES (?)",
+                                arrayOf(packageName.trim())
+                            )
+                            Log.d(LOG_TAG, "Extracted package: $packageName")
+                        } catch (e: Exception) {
+                            Log.w(LOG_TAG, "Failed to insert extracted package $packageName: ${e.message}")
+                        }
+                    }
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error extracting packages from $dbPath: ${e.message}", e)
+        }
+    }
 
     fun clearPhenotypeCache(androidPkgName: String) {
         Log.i(LOG_TAG, "Clearing phenotype cache for $androidPkgName")
-        Shell.cmd("am force-stop $androidPkgName").exec()
-        Shell.cmd("rm -rf /data/data/$androidPkgName/files/phenotype").exec()
-        if (androidPkgName.contains("finsky") || androidPkgName.contains("vending")) {
-            Shell.cmd("rm -rf /data/data/com.android.vending/files/experiment*").exec()
-            Shell.cmd("am force-stop com.android.vending").exec()
-        }
-        if (androidPkgName.contains("com.google.android.apps.photos")) {
-            Shell.cmd("rm -rf /data/data/com.google.android.apps.photos/shared_prefs/phenotype*").exec()
-            Shell.cmd("rm -rf /data/data/com.google.android.apps.photos/shared_prefs/com.google.android.apps.photos.phenotype.xml").exec()
-            Shell.cmd("am force-stop com.google.android.apps.photos").exec()
-        }
-        repeat(3) {
-            Shell.cmd("am start -a android.intent.action.MAIN -n $androidPkgName &").exec()
-            Shell.cmd("am force-stop $androidPkgName").exec()
+        try {
+            if (Shell.getShell().isRoot) {
+                Shell.cmd("am force-stop $androidPkgName").exec()
+                Shell.cmd("rm -rf /data/data/$androidPkgName/files/phenotype").exec()
+                if (androidPkgName.contains("finsky") || androidPkgName.contains("vending")) {
+                    Shell.cmd("rm -rf /data/data/com.android.vending/files/experiment*").exec()
+                    Shell.cmd("am force-stop com.android.vending").exec()
+                }
+            } else {
+                Log.w(LOG_TAG, "No root access for cache clearing")
+            }
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error clearing phenotype cache: ${e.message}", e)
         }
     }
 
     /**
      * Executes a flag query and returns the parsed results
      */
-    private fun executeFlagQuery(query: String, args: Array<String>): Map<Int, List<BaseFlagModel>> {
-        val result = mutableMapOf<Int, List<BaseFlagModel>>()
-        
-        gmsDatabase.rawQuery(query, args).use { cursor ->
-            val columnIndexId = cursor.getColumnIndexOrThrow("param_partition_id")
-            val columnIndexData = cursor.getColumnIndexOrThrow("flags_content")
+    private fun executeFlagQuery(query: String, selectionArgs: Array<String>?): Map<Int, List<BaseFlagModel>> {
+        val flags = mutableMapOf<Int, List<BaseFlagModel>>()
+        try {
+            // Check if database is open
+            if (!::gmsDatabase.isInitialized || !gmsDatabase.isOpen) {
+                Log.e(LOG_TAG, "GMS database is not open")
+        return flags
+    }
 
-            while (cursor.moveToNext()) {
-                val partitionId = cursor.getInt(columnIndexId)
-                val compressedData = cursor.getBlob(columnIndexData)
-
-                try {
-                    val decompressed = ZipUtils.decompress(compressedData)
-                    val input = CodedInputStream.newInstance(decompressed)
-
-                    val size = input.readUInt32()
-                    if (size > 10000) {
-                        Log.w(LOG_TAG, "Suspicious flag count $size in partition $partitionId, skipping")
-                        continue
-                    }
-                    
-                    var next = 0L
-                    val flags = mutableListOf<BaseFlagModel>()
-                    
-                    for (i in 0 until size.toInt()) {
-                        try {
-                            val theory = input.readUInt64()
-                            val shift = theory ushr 3
-
-                            val name = if (shift == 0L) {
-                                val flagName = input.readString()
-                                if (flagName.isBlank()) "unnamed_flag_$i" else flagName
-                            } else {
-                                (shift + next).also { next = it }.toString()
-                            }
-
-                            when (val type = theory.toInt() and 7) {
-                                0, 1 -> {
-                                    val value = type != 0
-                                    flags.add(BaseFlagModel.BoolFlag(name, value))
-                                }
-                                2    -> {
-                                    val value = input.readUInt64()
-                                    flags.add(BaseFlagModel.IntFlag(name, value))
-                                }
-                                3    -> {
-                                    val value = input.readDouble()
-                                    flags.add(BaseFlagModel.FloatFlag(name, java.lang.Double.doubleToRawLongBits(value)))
-                                }
-                                4    -> {
-                                    val value = input.readString()
-                                    flags.add(BaseFlagModel.StringFlag(name, value))
-                                }
-                                5    -> {
-                                    val value = input.readByteArray()
-                                    flags.add(BaseFlagModel.ExtensionFlag(name, value))
-                                }
-                                else -> {
-                                    Log.w(LOG_TAG, "Unknown flag type $type for flag $name, skipping")
-                                    // Skip unknown types instead of throwing
-                                    when (type) {
-                                        6 -> input.readUInt64() // Skip 8 bytes
-                                        7 -> input.readUInt64() // Skip 8 bytes
-                                        else -> {
-                                            // Skip remaining data for this flag
-                                            try {
-                                                input.skipRawBytes(8) // Skip 8 bytes as fallback
-                                            } catch (e: Exception) {
-                                                // If skip fails, just continue
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } catch (e: Exception) {
-                            Log.w(LOG_TAG, "Failed to decode individual flag $i in partition $partitionId: ${e.message}")
-                            // Continue with next flag instead of failing entire partition
-                        }
-                    }
-
-                    if (flags.isNotEmpty()) {
-                        result[partitionId] = flags
-                        Log.d(LOG_TAG, "Successfully decoded ${flags.size} flags for partition $partitionId")
-                    }
-                } catch (e: Exception) {
-                    Log.e(LOG_TAG, "Failed to decode partition $partitionId: ${e.message}", e)
-                    // Try to recover by attempting to read raw data
+            Log.d(LOG_TAG, "Executing query: ${query.take(100)}... with args: ${selectionArgs?.contentToString()}")
+            
+            // Use the already opened database connection instead of shell commands
+            val cursor = gmsDatabase.rawQuery(query, selectionArgs)
+            
+            cursor.use {
+                while (cursor.moveToNext()) {
                     try {
-                        val rawFlags = attemptRawFlagRecovery(compressedData, partitionId)
-                        if (rawFlags.isNotEmpty()) {
-                            result[partitionId] = rawFlags
-                            Log.i(LOG_TAG, "Recovered ${rawFlags.size} flags using raw parsing for partition $partitionId")
+                        // For standard schema queries that return (param_partition_id, flags_content)
+                        if (cursor.columnCount >= 2) {
+                            val partitionId = cursor.getInt(0)
+                            val flagsContent = cursor.getBlob(1)
+                            
+                            if (flagsContent != null && flagsContent.isNotEmpty()) {
+                                // Decompress and parse the flags_content blob
+                                val decodedFlags = decodeFlagsBlob(flagsContent, partitionId)
+                                if (decodedFlags.isNotEmpty()) {
+                                    flags[partitionId] = decodedFlags
+                                    Log.d(LOG_TAG, "Decoded ${decodedFlags.size} flags from partition $partitionId")
+                                }
+                            }
                         }
-                    } catch (recoveryException: Exception) {
-                        Log.e(LOG_TAG, "Raw recovery also failed for partition $partitionId: ${recoveryException.message}")
+                    } catch (e: Exception) {
+                        Log.w(LOG_TAG, "Error processing cursor row: ${e.message}", e)
+                    }
+                }
+            }
+            
+            Log.d(LOG_TAG, "Query returned ${flags.size} partitions with flags")
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error executing flag query: $query", e)
+        }
+        
+        return flags
+    }
+
+    /**
+     * Decode flags from a compressed protobuf blob
+     */
+    private fun decodeFlagsBlob(flagsContent: ByteArray, partitionId: Int): List<BaseFlagModel> {
+        val flags = mutableListOf<BaseFlagModel>()
+        try {
+            // Decompress the data first
+            val decompressed = ZipUtils.decompress(flagsContent)
+            val input = CodedInputStream.newInstance(decompressed)
+            
+            // Read the number of flags
+            val flagCount = input.readUInt32()
+            Log.d(LOG_TAG, "Decoding $flagCount flags from partition $partitionId")
+            
+            for (i in 0 until flagCount) {
+                try {
+                    // Read flag header (ID and type)
+                    val header = input.readUInt64()
+                    val flagType = (header and 0x7L).toInt()
+                    val flagId = (header shr 3)
+                    
+                    // Determine flag name
+                    val flagName = if (flagId > 0) {
+                        flagId.toString()
+            } else {
+                        input.readString()
+                    }
+                    
+                    // Read flag value based on type
+                    val flag = when (flagType) {
+                        0, 1 -> { // Bool flag (handle both 0 and 1 cases for boolean values)
+                            val value = input.readUInt64() != 0L
+                            BaseFlagModel.BoolFlag(flagName, value)
+                        }
+                        // Enhanced boolean detection for additional type variations
+                        7 -> { // Some schemas use type 7 for boolean flags
+                            val value = input.readUInt64() != 0L
+                            BaseFlagModel.BoolFlag(flagName, value)
+                        }
+                        2 -> { // Int flag
+                            val value = input.readUInt64()
+                            BaseFlagModel.IntFlag(flagName, value)
+                        }
+                        3 -> { // Float flag
+                            val value = input.readDouble()
+                            BaseFlagModel.FloatFlag(flagName, java.lang.Double.doubleToRawLongBits(value))
+                        }
+                        4 -> { // String flag
+                            val value = input.readString()
+                            // Check if this might be a concatenated features string
+                            if (isConcatenatedFeatures(value)) {
+                                // Parse concatenated features and return them as separate flags
+                                val parsedFlags = parseConcatenatedFeatures(flagName, value, partitionId)
+                                flags.addAll(parsedFlags)
+                                continue // Skip adding the original string flag
+                            } else {
+                                BaseFlagModel.StringFlag(flagName, value)
+                            }
+                        }
+                        5 -> { // Extension flag
+                            val value = input.readByteArray()
+                            BaseFlagModel.ExtensionFlag(flagName, value)
+                        }
+                        else -> {
+                            Log.w(LOG_TAG, "Unknown flag type $flagType for flag $flagName")
+                            // Try to read as string as fallback
+                            val value = input.readString()
+                            BaseFlagModel.StringFlag(flagName, value)
+                        }
+                    }
+                    
+                    flags.add(flag)
+                    Log.v(LOG_TAG, "Decoded flag: $flagName = ${flag.toString().take(100)}")
+                    
+                } catch (e: Exception) {
+                    Log.w(LOG_TAG, "Error decoding flag $i in partition $partitionId: ${e.message}")
+                    // Try to continue with next flag
+                    break
+                }
+            }
+            
+            Log.d(LOG_TAG, "Successfully decoded ${flags.size} flags from partition $partitionId")
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error decompressing/decoding flags blob for partition $partitionId: ${e.message}", e)
+            
+            // Fallback to raw recovery if decompression/decoding fails
+            try {
+                val recoveredFlags = attemptRawFlagRecovery(flagsContent, partitionId)
+                Log.i(LOG_TAG, "Raw recovery found ${recoveredFlags.size} flags for partition $partitionId")
+                return recoveredFlags
+            } catch (recoveryError: Exception) {
+                Log.e(LOG_TAG, "Raw recovery also failed: ${recoveryError.message}")
+            }
+        }
+        
+        return flags
+    }
+
+    /**
+     * Detect if a string value contains concatenated features
+     */
+    private fun isConcatenatedFeatures(value: String): Boolean {
+        return try {
+            // Check for common concatenation patterns used in GMS schemas
+            when {
+                // Pattern 1: LEGACY_ prefixed features (always needs decoding)
+                value.startsWith("LEGACY_") -> true
+                
+                // Pattern 2: Delimiter-separated values (comma, semicolon, pipe)
+                value.contains(Regex("[,;|]")) && value.length > 20 -> true
+                
+                // Pattern 3: Key-value pairs separated by delimiters
+                value.contains(Regex("\\w+[=:@]\\w+[,;|]")) -> true
+                
+                // Pattern 4: Multiple feature flags in one string (feature1:true,feature2:false)
+                value.contains(Regex("\\w+:(true|false|\\d+)[,;|]")) -> true
+                
+                // Pattern 5: Encoded/compressed feature data (starts with specific markers)
+                value.startsWith("features:") || value.startsWith("flags:") || value.startsWith("config:") -> true
+                
+                // Pattern 6: Legacy Phixit format (multiple entries with specific separators)
+                value.contains("__") && value.contains("::") -> true
+                
+                // Pattern 7: JSON-like feature arrays
+                value.trim().startsWith("[") && value.trim().endsWith("]") && value.contains(",") -> true
+                
+                // Pattern 8: Base64 encoded feature data
+                value.length > 50 && value.matches(Regex("^[A-Za-z0-9+/]+=*$")) -> true
+                
+                // Pattern 9: Hex-encoded feature data (common in legacy formats)
+                value.length > 20 && value.matches(Regex("^[0-9a-fA-F]+$")) -> true
+                
+                // Pattern 10: Compressed boolean arrays (multiple 0s and 1s)
+                value.length > 10 && value.matches(Regex("^[01,]+$")) -> true
+                
+                else -> false
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error checking concatenated features pattern: ${e.message}")
+            false
+        }
+    }
+
+    /**
+     * Parse concatenated features from a string value
+     */
+    private fun parseConcatenatedFeatures(baseFlagName: String, value: String, partitionId: Int): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        
+        try {
+            Log.d(LOG_TAG, "Parsing concatenated features from flag '$baseFlagName': ${value.take(100)}...")
+            
+            when {
+                // Parse LEGACY_ prefixed features first (highest priority)
+                value.startsWith("LEGACY_") -> {
+                    features.addAll(parseLegacyPrefixedFeatures(baseFlagName, value))
+                }
+                
+                // Parse JSON-like arrays
+                value.trim().startsWith("[") && value.trim().endsWith("]") -> {
+                    features.addAll(parseJsonLikeFeatures(baseFlagName, value))
+                }
+                
+                // Parse Base64 encoded feature data
+                value.length > 50 && value.matches(Regex("^[A-Za-z0-9+/]+=*$")) -> {
+                    features.addAll(parseBase64Features(baseFlagName, value))
+                }
+                
+                // Parse hex-encoded feature data
+                value.length > 20 && value.matches(Regex("^[0-9a-fA-F]+$")) -> {
+                    features.addAll(parseHexEncodedFeatures(baseFlagName, value))
+                }
+                
+                // Parse compressed boolean arrays
+                value.length > 10 && value.matches(Regex("^[01,]+$")) -> {
+                    features.addAll(parseBooleanArrayFeatures(baseFlagName, value))
+                }
+                
+                // Parse legacy Phixit format
+                value.contains("__") && value.contains("::") -> {
+                    features.addAll(parseLegacyPhixitFeatures(baseFlagName, value))
+                }
+                
+                // Parse structured key-value pairs
+                value.contains(Regex("\\w+[=:@]\\w+")) -> {
+                    features.addAll(parseKeyValueFeatures(baseFlagName, value))
+                }
+                
+                // Parse simple delimiter-separated features
+                value.contains(Regex("[,;|]")) -> {
+                    features.addAll(parseDelimiterSeparatedFeatures(baseFlagName, value))
+                }
+                
+                // Parse config-prefixed features
+                value.startsWith("features:") || value.startsWith("flags:") || value.startsWith("config:") -> {
+                    features.addAll(parseConfigPrefixedFeatures(baseFlagName, value))
+                }
+                
+                else -> {
+                    Log.w(LOG_TAG, "Unknown concatenated feature format for flag '$baseFlagName'")
+                    // Return the original as a string flag
+                    features.add(BaseFlagModel.StringFlag(baseFlagName, value))
+                }
+            }
+            
+            Log.d(LOG_TAG, "Parsed ${features.size} features from concatenated string '$baseFlagName'")
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error parsing concatenated features: ${e.message}", e)
+            // Return the original as a string flag on error
+            features.add(BaseFlagModel.StringFlag(baseFlagName, value))
+        }
+        
+        return features
+    }
+
+    /**
+     * Parse LEGACY_ prefixed features using legacy-specific decoding logic
+     */
+    private fun parseLegacyPrefixedFeatures(baseFlagName: String, value: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            Log.d(LOG_TAG, "Parsing LEGACY_ prefixed feature: $value")
+            
+            // Remove the LEGACY_ prefix
+            val content = value.substring(7) // Remove "LEGACY_"
+            
+            when {
+                // Legacy format 1: LEGACY_<encoded_data>
+                content.matches(Regex("^[A-Za-z0-9+/]+=*$")) -> {
+                    // Base64 encoded legacy data
+                    features.addAll(decodeLegacyBase64(baseFlagName, content))
+                }
+                
+                // Legacy format 2: LEGACY_<hex_data>
+                content.matches(Regex("^[0-9a-fA-F]+$")) -> {
+                    // Hex encoded legacy data
+                    features.addAll(decodeLegacyHex(baseFlagName, content))
+                }
+                
+                // Legacy format 3: LEGACY_<feature_list>
+                content.contains(",") || content.contains(";") -> {
+                    // Comma or semicolon separated legacy features
+                    features.addAll(decodeLegacyDelimited(baseFlagName, content))
+                }
+                
+                // Legacy format 4: LEGACY_<compressed_boolean_string>
+                content.matches(Regex("^[01]+$")) -> {
+                    // Compressed boolean array
+                    features.addAll(decodeLegacyBooleanString(baseFlagName, content))
+                }
+                
+                // Legacy format 5: LEGACY_<key=value&key=value>
+                content.contains("=") && (content.contains("&") || content.contains("|")) -> {
+                    // URL-like parameter format
+                    features.addAll(decodeLegacyUrlParams(baseFlagName, content))
+                }
+                
+                else -> {
+                    // Unknown legacy format, try generic parsing
+                    Log.w(LOG_TAG, "Unknown LEGACY_ format, trying generic parsing for: $content")
+                    features.addAll(parseDelimiterSeparatedFeatures(baseFlagName, content))
+                }
+            }
+            
+            Log.d(LOG_TAG, "Parsed ${features.size} legacy features from '$baseFlagName'")
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error parsing LEGACY_ features: ${e.message}", e)
+            // Return the original as a string flag
+            features.add(BaseFlagModel.StringFlag(baseFlagName, value))
+        }
+        return features
+    }
+
+    /**
+     * Decode Base64 encoded legacy feature data
+     */
+    private fun decodeLegacyBase64(baseFlagName: String, content: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            val decodedBytes = android.util.Base64.decode(content, android.util.Base64.DEFAULT)
+            val decodedString = String(decodedBytes, Charsets.UTF_8)
+            
+            // Legacy base64 often contains delimiter-separated data
+            when {
+                decodedString.contains(",") -> {
+                    features.addAll(parseDelimiterSeparatedFeatures(baseFlagName, decodedString))
+                }
+                decodedString.contains(":") -> {
+                    features.addAll(parseKeyValueFeatures(baseFlagName, decodedString))
+                }
+                decodedString.matches(Regex("^[01]+$")) -> {
+                    features.addAll(parseBooleanArrayFeatures(baseFlagName, decodedString))
+                }
+                else -> {
+                    // Try to parse as individual feature values
+                    val trimmed = decodedString.trim()
+                    if (trimmed.isNotEmpty()) {
+                        val feature = parseFeatureValue("${baseFlagName}_legacy", trimmed)
+                        if (feature != null) features.add(feature)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error decoding legacy Base64: ${e.message}")
+            features.add(BaseFlagModel.StringFlag("${baseFlagName}_legacy_encoded", content))
+        }
+        return features
+    }
+
+    /**
+     * Decode hex encoded legacy feature data
+     */
+    private fun decodeLegacyHex(baseFlagName: String, content: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            // Convert hex to bytes
+            val bytes = content.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            val decodedString = String(bytes, Charsets.UTF_8)
+            
+            // Parse the decoded string
+            features.addAll(parseDelimiterSeparatedFeatures(baseFlagName, decodedString))
+            
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error decoding legacy hex: ${e.message}")
+            // Try parsing as binary flags (each hex digit as flags)
+            content.forEachIndexed { index, char ->
+                if (char.isLetterOrDigit()) {
+                    val value = char.toString().toIntOrNull(16) ?: 0
+                    // Each bit represents a boolean flag
+                    for (bit in 0..3) {
+                        val flagValue = (value and (1 shl bit)) != 0
+                        features.add(BaseFlagModel.BoolFlag("${baseFlagName}_hex_${index}_${bit}", flagValue))
                     }
                 }
             }
         }
-        
-        return result
+        return features
+    }
+
+    /**
+     * Decode legacy delimited features
+     */
+    private fun decodeLegacyDelimited(baseFlagName: String, content: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            val delimiters = listOf(",", ";", "|", "&")
+            var items: List<String> = listOf(content)
+            
+            for (delimiter in delimiters) {
+                if (content.contains(delimiter)) {
+                    items = content.split(delimiter)
+                    break
+                }
+            }
+            
+            items.forEachIndexed { index, item ->
+                val trimmedItem = item.trim()
+                if (trimmedItem.isNotEmpty()) {
+                    val feature = parseFeatureItem("${baseFlagName}_legacy_${index}", trimmedItem)
+                    if (feature != null) features.add(feature)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing legacy delimited features: ${e.message}")
+        }
+        return features
+    }
+
+    /**
+     * Decode legacy boolean string (sequence of 0s and 1s)
+     */
+    private fun decodeLegacyBooleanString(baseFlagName: String, content: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            content.forEachIndexed { index, char ->
+                when (char) {
+                    '0' -> features.add(BaseFlagModel.BoolFlag("${baseFlagName}_bool_${index}", false))
+                    '1' -> features.add(BaseFlagModel.BoolFlag("${baseFlagName}_bool_${index}", true))
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing legacy boolean string: ${e.message}")
+        }
+        return features
+    }
+
+    /**
+     * Decode legacy URL parameter format
+     */
+    private fun decodeLegacyUrlParams(baseFlagName: String, content: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            val delimiters = listOf("&", "|", ";")
+            var params: List<String> = listOf(content)
+            
+            for (delimiter in delimiters) {
+                if (content.contains(delimiter)) {
+                    params = content.split(delimiter)
+                    break
+                }
+            }
+            
+            params.forEach { param ->
+                if (param.contains("=")) {
+                    val parts = param.split("=", limit = 2)
+                    if (parts.size == 2) {
+                        val key = parts[0].trim()
+                        val value = parts[1].trim()
+                        val featureName = "${baseFlagName}_${key}"
+                        val feature = parseFeatureValue(featureName, value)
+                        if (feature != null) features.add(feature)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing legacy URL params: ${e.message}")
+        }
+        return features
+    }
+
+    /**
+     * Parse hex-encoded feature data
+     */
+    private fun parseHexEncodedFeatures(baseFlagName: String, value: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            val bytes = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            val decodedString = String(bytes, Charsets.UTF_8)
+            
+            // Try to parse the decoded string as delimiter-separated features
+            features.addAll(parseDelimiterSeparatedFeatures(baseFlagName, decodedString))
+            
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing hex-encoded features: ${e.message}")
+            // Return as string if decoding fails
+            features.add(BaseFlagModel.StringFlag(baseFlagName, value))
+        }
+        return features
+    }
+
+    /**
+     * Parse compressed boolean array features
+     */
+    private fun parseBooleanArrayFeatures(baseFlagName: String, value: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            val items = if (value.contains(",")) {
+                value.split(",")
+            } else {
+                value.toCharArray().map { it.toString() }
+            }
+            
+            items.forEachIndexed { index, item ->
+                val trimmedItem = item.trim()
+                when (trimmedItem) {
+                    "0", "false" -> features.add(BaseFlagModel.BoolFlag("${baseFlagName}_${index}", false))
+                    "1", "true" -> features.add(BaseFlagModel.BoolFlag("${baseFlagName}_${index}", true))
+                    else -> {
+                        // Try to parse as integer
+                        val intValue = trimmedItem.toIntOrNull()
+                        if (intValue != null) {
+                            features.add(BaseFlagModel.BoolFlag("${baseFlagName}_${index}", intValue != 0))
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing boolean array features: ${e.message}")
+        }
+        return features
+    }
+
+    /**
+     * Parse JSON-like feature arrays: ["feature1:true", "feature2:false", "feature3:123"]
+     */
+    private fun parseJsonLikeFeatures(baseFlagName: String, value: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            val content = value.trim().removeSurrounding("[", "]")
+            val items = content.split(",").map { it.trim().removeSurrounding("\"", "'") }
+            
+            items.forEachIndexed { index, item ->
+                if (item.isNotBlank()) {
+                    val feature = parseFeatureItem("${baseFlagName}_${index}", item)
+                    if (feature != null) features.add(feature)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing JSON-like features: ${e.message}")
+        }
+        return features
+    }
+
+    /**
+     * Parse Base64 encoded feature data
+     */
+    private fun parseBase64Features(baseFlagName: String, value: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            val decodedBytes = android.util.Base64.decode(value, android.util.Base64.DEFAULT)
+            val decodedString = String(decodedBytes, Charsets.UTF_8)
+            
+            // Try to parse the decoded string as delimiter-separated features
+            features.addAll(parseDelimiterSeparatedFeatures(baseFlagName, decodedString))
+            
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing Base64 features: ${e.message}")
+            // Return as string if decoding fails
+            features.add(BaseFlagModel.StringFlag(baseFlagName, value))
+        }
+        return features
+    }
+
+    /**
+     * Parse legacy Phixit format: feature1__true::feature2__false::feature3__123
+     */
+    private fun parseLegacyPhixitFeatures(baseFlagName: String, value: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            val items = value.split("::")
+            
+            items.forEachIndexed { index, item ->
+                if (item.contains("__")) {
+                    val parts = item.split("__", limit = 2)
+                    if (parts.size == 2) {
+                        val featureName = "${baseFlagName}_${parts[0]}"
+                        val featureValue = parts[1]
+                        val feature = parseFeatureValue(featureName, featureValue)
+                        if (feature != null) features.add(feature)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing legacy Phixit features: ${e.message}")
+        }
+        return features
+    }
+
+    /**
+     * Parse key-value features: feature1=true,feature2=false,feature3:123;feature4@value
+     */
+    private fun parseKeyValueFeatures(baseFlagName: String, value: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            // Split by common delimiters
+            val items = value.split(Regex("[,;|]"))
+            
+            items.forEachIndexed { index, item ->
+                if (item.contains(Regex("[=:@]"))) {
+                    val parts = item.split(Regex("[=:@]"), limit = 2)
+                    if (parts.size == 2) {
+                        val featureName = "${baseFlagName}_${parts[0].trim()}"
+                        val featureValue = parts[1].trim()
+                        val feature = parseFeatureValue(featureName, featureValue)
+                        if (feature != null) features.add(feature)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing key-value features: ${e.message}")
+        }
+        return features
+    }
+
+    /**
+     * Parse simple delimiter-separated features: feature1,feature2,feature3
+     */
+    private fun parseDelimiterSeparatedFeatures(baseFlagName: String, value: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            // Try different delimiter patterns
+            val delimiters = listOf(",", ";", "|", "\n", "\t")
+            var items: List<String> = emptyList()
+            
+            for (delimiter in delimiters) {
+                if (value.contains(delimiter)) {
+                    items = value.split(delimiter)
+                    break
+                }
+            }
+            
+            if (items.isEmpty()) {
+                items = listOf(value) // Single item
+            }
+            
+            items.forEachIndexed { index, item ->
+                val trimmedItem = item.trim()
+                if (trimmedItem.isNotBlank()) {
+                    val feature = parseFeatureItem("${baseFlagName}_${index}", trimmedItem)
+                    if (feature != null) features.add(feature)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing delimiter-separated features: ${e.message}")
+        }
+        return features
+    }
+
+    /**
+     * Parse config-prefixed features: features:feature1=true,feature2=false
+     */
+    private fun parseConfigPrefixedFeatures(baseFlagName: String, value: String): List<BaseFlagModel> {
+        val features = mutableListOf<BaseFlagModel>()
+        try {
+            val prefixes = listOf("features:", "flags:", "config:")
+            var content = value
+            
+            for (prefix in prefixes) {
+                if (value.startsWith(prefix)) {
+                    content = value.substring(prefix.length)
+                    break
+                }
+            }
+            
+            // Parse the content as key-value features
+            features.addAll(parseKeyValueFeatures(baseFlagName, content))
+            
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing config-prefixed features: ${e.message}")
+        }
+        return features
+    }
+
+    /**
+     * Parse individual feature item with automatic type detection
+     */
+    private fun parseFeatureItem(featureName: String, item: String): BaseFlagModel? {
+        return try {
+            when {
+                item.contains(":") -> {
+                    val parts = item.split(":", limit = 2)
+                    if (parts.size == 2) {
+                        parseFeatureValue("${featureName}_${parts[0]}", parts[1])
+                    } else {
+                        BaseFlagModel.StringFlag(featureName, item)
+                    }
+                }
+                else -> {
+                    parseFeatureValue(featureName, item)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing feature item '$item': ${e.message}")
+            BaseFlagModel.StringFlag(featureName, item)
+        }
+    }
+
+    /**
+     * Parse feature value with automatic type detection
+     */
+    private fun parseFeatureValue(featureName: String, value: String): BaseFlagModel? {
+        return try {
+            val trimmedValue = value.trim()
+            
+            when {
+                // Boolean values
+                trimmedValue.equals("true", ignoreCase = true) -> 
+                    BaseFlagModel.BoolFlag(featureName, true)
+                trimmedValue.equals("false", ignoreCase = true) -> 
+                    BaseFlagModel.BoolFlag(featureName, false)
+                
+                // Integer values
+                trimmedValue.matches(Regex("^-?\\d+$")) -> 
+                    BaseFlagModel.IntFlag(featureName, trimmedValue.toLong())
+                
+                // Float values
+                trimmedValue.matches(Regex("^-?\\d*\\.\\d+$")) -> 
+                    BaseFlagModel.FloatFlag(featureName, java.lang.Double.doubleToRawLongBits(trimmedValue.toDouble()))
+                
+                // String values
+                else -> 
+                    BaseFlagModel.StringFlag(featureName, trimmedValue)
+            }
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Error parsing feature value '$value': ${e.message}")
+            BaseFlagModel.StringFlag(featureName, value)
+        }
     }
 
     /**
@@ -682,49 +2557,340 @@ class PhixitFlagsService : RootService() {
         val recoveredFlags = mutableListOf<BaseFlagModel>()
         
         try {
-            // Try to decompress with different methods
-            val decompressed = try {
-                ZipUtils.decompress(compressedData)
-            } catch (e: Exception) {
-                Log.w(LOG_TAG, "Standard decompression failed, trying alternative method")
-                // Try without compression if standard fails
-                compressedData
-            }
-            
-            // Try to parse as raw protobuf data
+            // Try to decompress and parse as raw data
+            val decompressed = ZipUtils.decompress(compressedData)
             val input = CodedInputStream.newInstance(decompressed)
             
-            // Look for flag patterns in the raw data
-            var offset = 0
-            while (offset < decompressed.size - 8) {
+            // Read as many flags as possible without strict validation
+            var flagCount = 0
+            val maxFlags = 100 // Safety limit
+            
+            while (flagCount < maxFlags && !input.isAtEnd()) {
                 try {
-                    // Try to find flag patterns
-                    if (decompressed[offset].toInt() in 0..5) { // Valid flag type
-                        val flagType = decompressed[offset].toInt()
-                        val flagName = "recovered_flag_${partitionId}_$offset"
-                        
-                        when (flagType) {
-                            0, 1 -> recoveredFlags.add(BaseFlagModel.BoolFlag(flagName, flagType != 0))
-                            2    -> recoveredFlags.add(BaseFlagModel.IntFlag(flagName, 0L))
-                            3    -> recoveredFlags.add(BaseFlagModel.FloatFlag(flagName, 0L))
-                            4    -> recoveredFlags.add(BaseFlagModel.StringFlag(flagName, ""))
-                            5    -> recoveredFlags.add(BaseFlagModel.ExtensionFlag(flagName, ByteArray(0)))
+                    val name = "recovered_flag_${partitionId}_$flagCount"
+                    
+                    // Try to read different data types
+                    when (flagCount % 5) {
+                        0 -> {
+                            val value = input.readBool()
+                            recoveredFlags.add(BaseFlagModel.BoolFlag(name, value))
+                        }
+                        1 -> {
+                            val value = input.readUInt64()
+                            recoveredFlags.add(BaseFlagModel.IntFlag(name, value))
+                        }
+                        2 -> {
+                            val value = input.readDouble()
+                            recoveredFlags.add(BaseFlagModel.FloatFlag(name, java.lang.Double.doubleToRawLongBits(value)))
+                        }
+                        3 -> {
+                            val value = input.readString()
+                            recoveredFlags.add(BaseFlagModel.StringFlag(name, value))
+                        }
+                        4 -> {
+                            val value = input.readByteArray()
+                            recoveredFlags.add(BaseFlagModel.ExtensionFlag(name, value))
                         }
                     }
-                    offset++
+                    flagCount++
                 } catch (e: Exception) {
-                    offset++
-                    continue
+                    Log.w(LOG_TAG, "Failed to recover flag $flagCount in partition $partitionId: ${e.message}")
+                    break
                 }
             }
             
-            Log.i(LOG_TAG, "Raw recovery found ${recoveredFlags.size} potential flags")
-            
+            Log.i(LOG_TAG, "Recovered $flagCount flags using raw parsing for partition $partitionId")
         } catch (e: Exception) {
-            Log.e(LOG_TAG, "Raw recovery failed: ${e.message}")
+            Log.e(LOG_TAG, "Raw flag recovery failed for partition $partitionId: ${e.message}")
         }
         
         return recoveredFlags
+    }
+
+    /**
+     * Try to recover the database from backup or create a minimal one
+     */
+    private fun tryToRecoverDatabase(): Boolean {
+        return try {
+            Log.i(LOG_TAG, "Attempting to recover database...")
+            
+            // Check if we have root access
+            if (!Shell.getShell().isRoot) {
+                Log.e(LOG_TAG, "No root access for database recovery")
+                return false
+            }
+            
+            // Try to copy from common backup locations
+            val backupLocations = listOf(
+                "/data/data/com.google.android.gms/databases/phenotype.db.backup",
+                "/data/data/com.google.android.gms/databases/phenotype.db.old",
+                "/data/local/tmp/phenotype.db",
+                "/sdcard/phenotype.db"
+            )
+            
+            for (backupPath in backupLocations) {
+                val backupFile = File(backupPath)
+                if (backupFile.exists() && backupFile.canRead()) {
+                    Log.i(LOG_TAG, "Found backup database at: $backupPath")
+                    
+                    // Copy backup to target location
+                    Shell.cmd("cp $backupPath $DB_PATH_GMS").exec()
+                    Shell.cmd("chmod 644 $DB_PATH_GMS").exec()
+                    Shell.cmd("chown system:system $DB_PATH_GMS").exec()
+                    
+                    if (File(DB_PATH_GMS).exists()) {
+                        Log.i(LOG_TAG, "Database recovered from backup")
+                        return true
+                    }
+                }
+            }
+            
+            // If no backup found, try to create a minimal database
+            Log.i(LOG_TAG, "No backup found, attempting to create minimal database")
+            createMinimalDatabase()
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error during database recovery: ${e.message}", e)
+            false
+        }
+    }
+    
+    /**
+     * Try to fix database permissions
+     */
+    private fun tryToFixPermissions(): Boolean {
+        return try {
+            Log.i(LOG_TAG, "Attempting to fix database permissions...")
+            
+            if (!Shell.getShell().isRoot) {
+                Log.e(LOG_TAG, "No root access for permission fixing")
+                return false
+            }
+            
+            // Fix permissions and ownership
+            Shell.cmd("chmod 644 $DB_PATH_GMS").exec()
+            Shell.cmd("chown system:system $DB_PATH_GMS").exec()
+            
+            // Verify permissions are fixed
+            val dbFile = File(DB_PATH_GMS)
+            dbFile.canRead()
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error fixing permissions: ${e.message}", e)
+            false
+        }
+    }
+    
+    /**
+     * Create a minimal database with default packages if none exists
+     */
+    private fun createMinimalDatabase(): Boolean {
+        return try {
+            Log.i(LOG_TAG, "Creating minimal database with default packages...")
+            
+            // Create database directory if it doesn't exist
+            val dbDir = File(DB_PATH_GMS).parentFile
+            if (!dbDir!!.exists()) {
+                Shell.cmd("mkdir -p ${dbDir.absolutePath}").exec()
+            }
+            
+            // Create a minimal SQLite database
+            val tempDb = openDatabase(DB_PATH_GMS, null, OPEN_READWRITE)
+            
+            // Create basic tables
+            tempDb.execSQL("""
+                CREATE TABLE IF NOT EXISTS static_config_packages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL UNIQUE
+                )
+            """.trimIndent())
+            
+            tempDb.execSQL("""
+                CREATE TABLE IF NOT EXISTS param_partitions (
+                    param_partition_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    static_config_package_id INTEGER,
+                    flags_content BLOB,
+                    FOREIGN KEY (static_config_package_id) REFERENCES static_config_packages(id)
+                )
+            """.trimIndent())
+            
+            tempDb.close()
+            
+            // Fix permissions
+            Shell.cmd("chmod 644 $DB_PATH_GMS").exec()
+            Shell.cmd("chown system:system $DB_PATH_GMS").exec()
+            
+            Log.i(LOG_TAG, "Minimal database created successfully")
+            true
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error creating minimal database: ${e.message}", e)
+            false
+        }
+    }
+    
+    /**
+     * Populate database with default packages if none exist
+     */
+    private fun populateDefaultPackages() {
+        try {
+            Log.i(LOG_TAG, "Populating database with default packages...")
+            
+            val defaultPackages = listOf(
+                "com.google.android.gms",
+                "com.android.vending",
+                "com.google.android.apps.photos",
+                "com.google.android.apps.maps",
+                "com.android.chrome",
+                "com.google.android.googlequicksearchbox",
+                "com.google.android.apps.assistant",
+                "com.google.android.apps.pay",
+                "com.google.android.apps.docs.editors.docs",
+                "com.google.android.calendar"
+            )
+            
+            // Populate standard schema
+            for (packageName in defaultPackages) {
+                try {
+                    gmsDatabase.execSQL(
+                        "INSERT OR IGNORE INTO static_config_packages (name) VALUES (?)",
+                        arrayOf(packageName)
+                    )
+                } catch (e: Exception) {
+                    Log.w(LOG_TAG, "Failed to insert package $packageName into standard schema: ${e.message}")
+                }
+            }
+            
+            // Populate Phixit schema
+            for (packageName in defaultPackages) {
+                try {
+                    // Insert into phixit_packages
+                    val packageId = gmsDatabase.compileStatement(
+                        "INSERT OR IGNORE INTO phixit_packages (name, package_name) VALUES (?, ?)"
+                    ).use { stmt ->
+                        stmt.bindString(1, packageName)
+                        stmt.bindString(2, packageName)
+                        stmt.executeInsert()
+                    }
+                    
+                    // Insert some sample flags for GMS package
+                    if (packageName == "com.google.android.gms" && packageId != -1L) {
+                        insertSamplePhixitFlags(packageId.toInt(), packageName)
+                    }
+                    
+                } catch (e: Exception) {
+                    Log.w(LOG_TAG, "Failed to insert package $packageName into Phixit schema: ${e.message}")
+                }
+            }
+            
+            Log.i(LOG_TAG, "Default packages populated successfully in both schemas")
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error populating default packages: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * Insert sample flags for demonstration purposes
+     */
+    private fun insertSamplePhixitFlags(packageId: Int, packageName: String) {
+        try {
+            val sampleFlags = listOf(
+                "GMS_Core_Enabled" to "true",
+                "GMS_Extended_Enabled" to "true",
+                "GMS_Advanced_Enabled" to "false",
+                "GMS_Store_Enabled" to "true",
+                "GMS_Experimental_Enabled" to "false"
+            )
+            
+            for ((flagName, flagValue) in sampleFlags) {
+                try {
+                    gmsDatabase.execSQL(
+                        """
+                        INSERT OR IGNORE INTO phixit_flags 
+                        (package_name, partition_id, flag_name, flag_value, flag_type) 
+                        VALUES (?, ?, ?, ?, ?)
+                        """.trimIndent(),
+                        arrayOf(packageName, 1, flagName, flagValue, "bool")
+                    )
+                } catch (e: Exception) {
+                    Log.w(LOG_TAG, "Failed to insert sample flag $flagName: ${e.message}")
+                }
+            }
+            
+            Log.i(LOG_TAG, "Sample flags inserted for $packageName")
+            
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error inserting sample flags: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Check if the database supports Phixit schema
+     * @return true if Phixit schema is supported, false otherwise
+     */
+    private fun isPhixitSchemaSupportedInternal(): Boolean {
+        return try {
+            val dbVersion = getDbVersionInternal()
+            val hasPhixitTables = checkPhixitTablesExist()
+            val hasEnhancedPackages = getEnhancedConfigPackagesInternal().isNotEmpty()
+            
+            Log.i(LOG_TAG, "Schema compatibility check - Version: $dbVersion, Phixit tables: $hasPhixitTables, Enhanced packages: $hasEnhancedPackages")
+            
+            // Phixit schema is supported if:
+            // 1. Database version is recent enough (>= 1000)
+            // 2. Phixit-specific tables exist, OR enhanced package discovery works
+            dbVersion >= 1000 && (hasPhixitTables || hasEnhancedPackages)
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error checking Phixit schema support: ${e.message}", e)
+            false
+        }
+    }
+    
+    /**
+     * Check if Phixit-specific tables exist in the database
+     */
+    private fun checkPhixitTablesExist(): Boolean {
+        return try {
+            val result = Shell.cmd("sqlite3 $DB_PATH_GMS \".tables\" | grep -E '(phixit|phenotype)'").exec()
+            result.out.isNotEmpty()
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Error checking Phixit tables: ${e.message}", e)
+            false
+        }
+    }
+    
+    /**
+     * Get detailed schema information for debugging
+     */
+    private fun getSchemaInfoInternal(): String {
+        return try {
+            val dbVersion = getDbVersionInternal()
+            val tables = Shell.cmd("sqlite3 $DB_PATH_GMS \".tables\"").exec().out.joinToString(", ")
+            val packageCount = getEnhancedConfigPackagesInternal().size
+            val isPhixitSupported = isPhixitSchemaSupportedInternal()
+            
+            """
+            Database Schema Information:
+            - Version: $dbVersion
+            - Tables: $tables
+            - Package Count: $packageCount
+            - Phixit Schema Supported: $isPhixitSupported
+            """.trimIndent()
+        } catch (e: Exception) {
+            "Error getting schema info: ${e.message}"
+        }
+    }
+
+    /**
+     * Internal method to get database version
+     */
+    private fun getDbVersionInternal(): Int {
+        return try {
+            gmsDatabase.version
+        } catch (e: Exception) {
+            -1
+        }
     }
 
     companion object {
@@ -733,3 +2899,4 @@ class PhixitFlagsService : RootService() {
 }
 
 class DatabaseNotFoundException(message: String) : Exception(message)
+

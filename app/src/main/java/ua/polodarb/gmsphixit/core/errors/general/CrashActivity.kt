@@ -1,148 +1,70 @@
 package ua.polodarb.gmsphixit.core.errors.general
 
-import android.content.ActivityNotFoundException
-import android.content.Context
+import android.app.Activity
 import android.content.Intent
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.core.view.WindowCompat.setDecorFitsSystemWindows
-import com.google.firebase.crashlytics.FirebaseCrashlytics
-import ua.polodarb.gmsphixit.BuildConfig
-import ua.polodarb.gmsphixit.R
-import ua.polodarb.gmsphixit.core.errors.general.ExceptionHandler.Companion.STACK_TRACE_KEY
-import ua.polodarb.gmsphixit.presentation.MainActivity
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ua.polodarb.gmsphixit.presentation.core.ui.theme.GMSPhixitTheme
-import ua.polodarb.gmsphixit.utils.OSUtils
-import kotlin.system.exitProcess
 
 class CrashActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        enableEdgeToEdge()
-
-        setDecorFitsSystemWindows(window, false)
-
-        val intentMain = Intent(this, MainActivity::class.java)
-        val stackTraceKey = intent.getStringExtra(STACK_TRACE_KEY)
-
-        val stackTrace = intent.getStringExtra(STACK_TRACE_KEY)
-        // Handle specific database errors by restarting the app
-        if (stackTrace?.contains(Constants.GMS_DB_CRASH_MSG) == true ||
-            stackTrace?.contains("DatabaseNotFoundException") == true ||
-            stackTrace?.contains("Database not initialized") == true ||
-            stackTrace?.contains("DB not init") == true) {
-            Log.i("CrashActivity", "Database error detected, restarting app")
-            startActivity(intentMain)
-            finishAffinity()
-            return
-        }
-
+        
         setContent {
             GMSPhixitTheme {
-                when {
-                    else -> {
-                        GeneralCrashScreen(
-                            sendReport = {
-                                try {
-                                    val intent = Intent(Intent.ACTION_SENDTO).apply {
-                                        data = Uri.parse("mailto:")
-                                        putExtra(Intent.EXTRA_EMAIL, arrayOf("gmsflags@gmail.com"))
-                                        putExtra(
-                                            Intent.EXTRA_SUBJECT,
-                                            getString(R.string.crash_report_subject)
-                                        )
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            intent.getStringExtra(STACK_TRACE_KEY)
-                                        )
-                                    }
-                                    if (intent.resolveActivity(packageManager) != null) {
-                                        startActivity(intent)
-                                    } else {
-                                        Toast.makeText(
-                                            this,
-                                            "No app to send email. Please install at least one",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                } catch (_: ActivityNotFoundException) {
-                                    Toast.makeText(
-                                        this,
-                                        getString(R.string.crash_report_failed),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            restartApp = {
-                                startActivity(Intent(this, MainActivity::class.java))
-                                finishAffinity()
-                            }
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = "App Crashed",
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error
                         )
+                        
+                        Spacer(modifier = Modifier.height(16.dp))
+                        
+                        Text(
+                            text = "The application has encountered an error and needs to restart.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        
+                        Spacer(modifier = Modifier.height(24.dp))
+                        
+                        Button(
+                            onClick = {
+                                // Restart the app
+                                val intent = Intent(this@CrashActivity, Class.forName("ua.polodarb.gmsphixit.presentation.MainActivity"))
+                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                startActivity(intent)
+                                finish()
+                            }
+                        ) {
+                            Text("Restart App")
+                        }
                     }
                 }
             }
         }
-    }
-}
-
-/*
- * This error handler implementation is taken from the https://bit.ly/3LgGlJJ with minor
- * modifications. Credits to https://github.com/emirhankolver for the original code.
- */
-class ExceptionHandler(
-    private val context: Context,
-    private val handler: Thread.UncaughtExceptionHandler,
-    private val activity: Class<*>
-) : Thread.UncaughtExceptionHandler {
-
-    override fun uncaughtException(thread: Thread, throwable: Throwable) {
-        try {
-            val intent = Intent(context, activity).apply {
-                putExtra(STACK_TRACE_KEY, throwable.stackTraceToReport())
-                putExtra(CRASH_MESSAGE, throwable.message)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            }
-            context.startActivity(intent)
-            FirebaseCrashlytics.getInstance().recordException(throwable)
-            exitProcess(0)
-        } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().recordException(e)
-            handler.uncaughtException(thread, throwable)
-        }
-    }
-
-    companion object {
-        fun initialize(
-            context: Context,
-            activity: Class<*>
-        ) {
-            Thread.setDefaultUncaughtExceptionHandler(
-                Thread.getDefaultUncaughtExceptionHandler()?.let {
-                    ExceptionHandler(context, it, activity)
-                }
-            )
-        }
-
-        const val STACK_TRACE_KEY = "STACK_TRACE"
-        const val CRASH_MESSAGE = "CRASH_MESSAGE"
-    }
-
-    private fun Throwable.stackTraceToReport(): String {
-        return """
-            Model: ${Build.DEVICE} (${Build.BOARD})
-            Manufacturer: ${Build.MANUFACTURER}
-            Android: ${Build.VERSION.RELEASE}
-            Manufacturer OS: ${OSUtils.sName} (${OSUtils.sVersion})
-            GMS Flags: ${BuildConfig.VERSION_CODE} (${BuildConfig.VERSION_NAME})
-            
-            ${this.stackTraceToString()}
-        """.trimIndent()
     }
 }

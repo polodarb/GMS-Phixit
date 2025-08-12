@@ -16,6 +16,7 @@ import ua.polodarb.gmsphixit.core.phixit.service.IPhixitFlagsService
 import ua.polodarb.gmsphixit.core.phixit.service.PhixitFlagsService
 import ua.polodarb.gmsphixit.core.phixit.service.DatabaseNotFoundException
 import javax.inject.Inject
+import com.topjohnwu.superuser.Shell
 
 data class DatabaseInitializationState(val isInitialized: Boolean, val error: String? = null)
 
@@ -36,14 +37,25 @@ class InitRootDB @Inject constructor(
     private var serviceConnection: ServiceConnection? = null
     private var isConnecting = false
 
-    fun initDB() {
+    /**
+     * Initialize the root database with proper error handling
+     */
+    fun initRootDB() {
         if (isConnecting) {
-            Log.d("InitRootDB", "initDB already in progress, skipping")
+            Log.d("InitRootDB", "initRootDB already in progress, skipping")
             return
         }
         
-        Log.d("InitRootDB", "initDB called")
+        Log.d("InitRootDB", "initRootDB called")
         isConnecting = true
+        
+        // Check root access first
+        if (!isRootAccessAvailable()) {
+            Log.e("InitRootDB", "Root access not available")
+            setDatabaseInitialized(false, "Root access not available")
+            isConnecting = false
+            return
+        }
         
         val intent = Intent(context, PhixitFlagsService::class.java)
         serviceConnection = object : ServiceConnection {
@@ -96,7 +108,7 @@ class InitRootDB @Inject constructor(
                 Thread.sleep(3000)
                 if (!_databaseInitializationStateFlow.value.isInitialized && !isConnecting) {
                     Log.d("InitRootDB", "Attempting to reconnect...")
-                    initDB()
+                    initRootDB()
                 }
             } catch (e: Exception) {
                 Log.e("InitRootDB", "Error during retry", e)
@@ -168,6 +180,25 @@ class InitRootDB @Inject constructor(
             Log.e("InitRootDB", "Failed to get enhanced config packages", e)
             emptyList()
         }
+    }
+
+    /**
+     * Check if root access is available
+     */
+    fun isRootAccessAvailable(): Boolean {
+        return try {
+            Shell.getShell().isRoot
+        } catch (e: Exception) {
+            Log.e("InitRootDB", "Error checking root access", e)
+            false
+        }
+    }
+
+    /**
+     * Check if database is initialized and accessible
+     */
+    fun isDatabaseInitialized(): Boolean {
+        return _databaseInitializationStateFlow.value.isInitialized
     }
 
     fun cleanup() {

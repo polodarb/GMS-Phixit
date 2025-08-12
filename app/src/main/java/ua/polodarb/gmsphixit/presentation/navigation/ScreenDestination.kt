@@ -17,5 +17,8 @@ sealed class ScreenDestination : NavKey, Parcelable {
     data object PackagePicker : ScreenDestination()
 
     @Parcelize
+    data object FlagsScanner : ScreenDestination()
+
+    @Parcelize
     data class FlagsChanger(val packageName: String, val appName: String) : ScreenDestination()
 }

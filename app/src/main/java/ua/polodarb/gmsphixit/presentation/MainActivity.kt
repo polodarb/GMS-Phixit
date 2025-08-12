@@ -53,11 +53,12 @@ class MainActivity : ComponentActivity() {
 
         val startDestination = navigationManager.getInitialDestination()
 
+        // Always initialize shell and database for root access
+        InitShell.initShell()
+        rootDBInitializer.initRootDB()
+        
+        // Initialize and start protection services if starting with PackagePicker
         if (startDestination == ScreenDestination.PackagePicker) {
-            InitShell.initShell()
-            rootDBInitializer.initDB()
-            
-            // Initialize and start protection services
             initializeProtectionServices()
         }
 

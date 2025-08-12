@@ -1,0 +1,10 @@
+--------- beginning of main
+08-11 22:05:27.361 25940 25940 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 22:05:27.387 25940 25940 I AndroidRuntime: Using default boot image
+08-11 22:05:27.387 25940 25940 I AndroidRuntime: Leaving lock profiling enabled
+08-11 22:05:27.409 25993 25993 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+08-11 22:05:27.422 25993 25993 I AndroidRuntime: Using default boot image
+08-11 22:05:27.422 25993 25993 I AndroidRuntime: Leaving lock profiling enabled
+08-11 22:05:27.678 25993 25993 D AndroidRuntime: Calling main entry com.topjohnwu.superuser.internal.RootServerMain
+08-11 22:05:27.760 25940 25940 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+08-11 22:05:27.825 25940 25940 D AndroidRuntime: Shutting down VM
