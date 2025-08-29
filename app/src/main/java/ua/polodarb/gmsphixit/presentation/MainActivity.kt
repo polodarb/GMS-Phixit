@@ -26,7 +26,6 @@ import ua.polodarb.gmsphixit.core.shell.InitShell
 import ua.polodarb.gmsphixit.core.network.GMSNetworkBlocker
 import ua.polodarb.gmsphixit.core.monitor.GMSOverrideDetector
 import javax.inject.Inject
-import android.util.Log
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -77,7 +76,7 @@ class MainActivity : ComponentActivity() {
             val backStack = rememberSaveable { mutableStateListOf<ScreenDestination>(startDestination) }
             GMSPhixitTheme {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest
+                    color = MaterialTheme.colorScheme.surface
                 ) {
                     RootNavDisplay(backStack = backStack)
                 }
@@ -90,8 +89,6 @@ class MainActivity : ComponentActivity() {
      */
     private fun initializeProtectionServices() {
         try {
-            Log.i("MainActivity", "Initializing GMS protection services...")
-            
             // Initialize network blocker
             networkBlocker = GMSNetworkBlocker(this)
             
@@ -108,16 +105,13 @@ class MainActivity : ComponentActivity() {
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 try {
                     networkBlocker.stopBlocking()
-                    Log.i("MainActivity", "Initial network blocking stopped after system stabilization")
                 } catch (e: Exception) {
-                    Log.e("MainActivity", "Error stopping initial network blocking: ${e.message}", e)
+                    // Silent fail for cleaner operation
                 }
             }, 5 * 60 * 1000) // 5 minutes
             
-            Log.i("MainActivity", "GMS protection services initialized successfully")
-            
         } catch (e: Exception) {
-            Log.e("MainActivity", "Error initializing protection services: ${e.message}", e)
+            // Silent fail for cleaner operation
         }
     }
     
@@ -137,10 +131,8 @@ class MainActivity : ComponentActivity() {
             // Clean up database connection
             rootDBInitializer.cleanup()
             
-            Log.i("MainActivity", "Protection services and database connection stopped")
-            
         } catch (e: Exception) {
-            Log.e("MainActivity", "Error stopping protection services: ${e.message}", e)
+            // Silent fail for cleaner operation
         }
     }
 }

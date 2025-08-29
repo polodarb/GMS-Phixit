@@ -55,7 +55,7 @@ fun PackagePickerScreen(
     val expandedSections = viewModel.expandedSections
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             WarningBanner()
         }
@@ -65,22 +65,23 @@ fun PackagePickerScreen(
                 .fillMaxSize()
                 .padding(top = it.calculateTopPadding())
                 .clip(RoundedCornerShape(32.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
         ) {
             Column(
                 Modifier
                     .fillMaxSize()
             ) {
+                // Simplified header with just search and settings
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 20.dp),
+                        .padding(horizontal = 20.dp, vertical = 24.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextField(
                         value = state.searchQuery,
                         onValueChange = { viewModel.onSearch(it) },
-                        placeholder = { Text("Search") },
+                        placeholder = { Text("Search packages") },
                         shape = MaterialTheme.shapes.extraLarge,
                         trailingIcon = {
                             androidx.compose.material3.Icon(
@@ -100,24 +101,7 @@ fun PackagePickerScreen(
                         )
                     )
 
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    FilledTonalIconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.toggleManualInput()
-                        },
-                        shapes = IconButtonDefaults.shapes(pressedShape = IconButtonDefaults.mediumPressedShape),
-                        modifier = Modifier.size(56.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    ) {
-                        Icon(imageVector = Icons.Outlined.Keyboard, contentDescription = "Add Manual Package")
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(16.dp))
 
                     FilledTonalIconButton(
                         onClick = {
@@ -135,69 +119,10 @@ fun PackagePickerScreen(
                     }
                 }
 
-                AnimatedVisibility(state.showManualInput) {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        shape = RoundedCornerShape(24.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Text(
-                                text = "Manual Package Input",
-                                modifier = Modifier.padding(start = 16.dp),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            TextField(
-                                value = state.manualPackageName,
-                                onValueChange = { viewModel.onManualPackageChange(it) },
-                                placeholder = { Text("Enter package name") },
-                                maxLines = 1,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.extraLarge,
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent,
-                                    disabledIndicatorColor = Color.Transparent
-                                )
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
-                            ) {
-                                TextButton(
-                                    onClick = { viewModel.toggleManualInput() }
-                                ) {
-                                    Text("Cancel")
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                TextButton(
-                                    onClick = { viewModel.onManualPackageSubmit(onClick) },
-                                    enabled = state.manualPackageName.isNotBlank(),
-                                ) {
-                                    Text("Open")
-                                }
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-
-                // Refresh Controls and Database Status
+                // Simplified refresh controls
                 RefreshControlsSection(viewModel = viewModel)
                 
-                // Database Change Indicator
+                // Database status indicator
                 DatabaseChangeIndicator(viewModel = viewModel)
 
                 Box(Modifier.weight(1f)) {
@@ -214,11 +139,23 @@ fun PackagePickerScreen(
 
                         state.sections.isEmpty() && !state.isLoading -> {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "No packages found",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Search,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(48.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "No packages found",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
 
@@ -226,7 +163,7 @@ fun PackagePickerScreen(
                             LazyColumn(
                                 Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 16.dp)
+                                    .padding(horizontal = 20.dp)
                                     .clip(RoundedCornerShape(24.dp, 24.dp, 0.dp, 0.dp))
                             ) {
                                 state.filteredSections.forEach { section ->
@@ -241,7 +178,7 @@ fun PackagePickerScreen(
                                             },
                                             viewModel = viewModel
                                         )
-                                        Spacer(Modifier.height(16.dp))
+                                        Spacer(Modifier.height(20.dp))
                                     }
                                 }
                                 item {
@@ -270,9 +207,12 @@ private fun ExpandableSectionCard(
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize()
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable { onClick() }
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable { onClick() },
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
     ) {
         Column(Modifier.fillMaxWidth()) {
             SectionHeaderRow(section = section, expanded = expanded)
@@ -281,8 +221,8 @@ private fun ExpandableSectionCard(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .padding(16.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .padding(20.dp)
                     ) {
                         LoadingIndicator(Modifier.align(Alignment.Center))
                     }
@@ -305,30 +245,32 @@ private fun SectionHeaderRow(section: AppSection, expanded: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(vertical = 16.dp, horizontal = 16.dp),
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(vertical = 20.dp, horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (section.appIcon != null) {
             Image(
                 bitmap = section.appIcon.toBitmap(48, 48).asImageBitmap(),
                 contentDescription = section.appName,
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(44.dp)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(16.dp))
         }
         Text(
             text = section.appName,
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurface
         )
         androidx.compose.material3.Icon(
             imageVector = Icons.Default.KeyboardArrowRight,
             contentDescription = null,
             modifier = Modifier
-                .size(20.dp)
-                .alpha(0.4f)
-                .rotate(rotation)
+                .size(24.dp)
+                .alpha(0.6f)
+                .rotate(rotation),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -343,12 +285,12 @@ private fun SectionPackagesLazy(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(bottom = 16.dp)
     ) {
         packages.forEach { pkg ->
             PackageItem(pkg, onSelect, viewModel = viewModel)
         }
-        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -367,20 +309,19 @@ private fun PackageItem(
         ),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable { 
-                // Load flags for this package when clicked
                 viewModel.loadFlagsForPackage(pkg)
-                onSelect(pkg, "Unknown") // We don't have appName here, so use "Unknown"
+                onSelect(pkg, "Unknown")
             }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {
             Column(
                 modifier = Modifier.weight(1f)
@@ -391,51 +332,41 @@ private fun PackageItem(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 
-                // Show flag count if available
+                // Simplified flag count display
                 if (flags != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (flags.boolFlags.isNotEmpty()) {
-                            Text(
-                                text = "${flags.boolFlags.size} bool flags",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (flags.allFlags.isNotEmpty()) {
-                            Text(
-                                text = "${flags.allFlags.size} total flags",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (flags.totalCount == 0) {
-                            Text(
-                                text = "No flags found",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "${flags.boolFlags.size} flags",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
-                } else {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Click to load flags",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
             
-            androidx.compose.material3.Icon(
+            // Clean arrow indicator
+            Icon(
                 imageVector = Icons.Default.KeyboardArrowRight,
                 contentDescription = null,
-                modifier = Modifier
-                    .size(20.dp)
-                    .alpha(0.4f)
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -449,42 +380,45 @@ private fun RefreshControlsSection(viewModel: PackagePickerViewModel) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 8.dp),
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 12.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(20.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(20.dp)
         ) {
-            // First row: Auto-refresh toggle and Populate Features button
+            // Auto-refresh toggle
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Switch(
+                    checked = autoRefreshEnabled,
+                    onCheckedChange = { 
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        viewModel.toggleAutoRefresh() 
+                    }
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Auto-refresh",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            
+            Spacer(modifier = Modifier.height(16.dp))
+            
+            // Action buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Auto-refresh toggle
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Switch(
-                        checked = autoRefreshEnabled,
-                        onCheckedChange = { 
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.toggleAutoRefresh() 
-                        }
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Auto-refresh",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-                
                 // Populate Features button
                 val isPopulatingFeatures by viewModel.isPopulatingFeatures.collectAsState()
                 val populateFeaturesProgress by viewModel.populateFeaturesProgress.collectAsState()
@@ -495,95 +429,62 @@ private fun RefreshControlsSection(viewModel: PackagePickerViewModel) {
                         viewModel.populateFeaturesFromDatabase()
                     },
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ),
-                    modifier = Modifier.height(40.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                     enabled = !isPopulatingFeatures
                 ) {
                     if (isPopulatingFeatures) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Populating...",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        Text("Populating...")
                     } else {
                         Icon(
                             imageVector = Icons.Default.Sync,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Populate Features",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        Text("Populate")
                     }
                 }
                 
-                // Show progress text if available
-                if (populateFeaturesProgress.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = populateFeaturesProgress,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            // Second row: Refresh buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Manual refresh
-                FilledTonalIconButton(
+                // Refresh button
+                FilledTonalButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         viewModel.refreshPackages()
                     },
-                    modifier = Modifier.weight(1f).height(40.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh Packages"
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Refresh")
-                }
-                
-                // Force reload with database rescan
-                FilledTonalIconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        viewModel.forceReloadPackages()
-                    },
-                    modifier = Modifier.weight(1f).height(40.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Sync,
-                        contentDescription = "Force Reload with Database Rescan"
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh"
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Force Reload")
+                    Text("Refresh")
                 }
+            }
+            
+            // Progress indicator
+            if (populateFeaturesProgress.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = populateFeaturesProgress,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
@@ -601,27 +502,28 @@ private fun DatabaseChangeIndicator(viewModel: PackagePickerViewModel) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 8.dp),
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 12.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer
             ),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(20.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.Default.Sync,
                     contentDescription = null,
+                    modifier = Modifier.size(24.dp),
                     tint = MaterialTheme.colorScheme.onTertiaryContainer
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(16.dp))
                 Text(
-                    text = "Database changes detected - packages refreshed automatically",
+                    text = "Database updated",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
@@ -855,5 +757,18 @@ fun PackageFlagsDisplay(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LoadingIndicator(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            color = MaterialTheme.colorScheme.primary,
+            strokeWidth = 3.dp
+        )
     }
 }

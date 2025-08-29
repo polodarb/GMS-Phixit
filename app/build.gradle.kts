@@ -164,6 +164,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.androidx.compose.core)
     implementation(libs.androidx.compose.material3)
+    implementation("androidx.compose.material3:material3:1.4.0-alpha17")
     implementation(libs.material)
 
     implementation("androidx.work:work-runtime-ktx:2.9.0")

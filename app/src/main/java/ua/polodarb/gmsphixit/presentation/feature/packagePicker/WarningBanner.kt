@@ -19,30 +19,20 @@ import androidx.compose.ui.unit.dp
 fun WarningBanner(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-//            .padding(bottom = 16.dp)
-//            .padding(horizontal = 16.dp)
             .statusBarsPadding()
             .fillMaxWidth()
             .background(
                 color = MaterialTheme.colorScheme.errorContainer,
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(20.dp)
             )
-            .padding(vertical = 18.dp, horizontal = 24.dp)
+            .padding(vertical = 20.dp, horizontal = 24.dp)
     ) {
         Text(
-            text = "⚠️ WARNING: \n- All actions are at your own risk. \n- All flags will reset after 24 hours.",
+            text = "⚠️ Warning: All flags reset after 24 hours",
             color = MaterialTheme.colorScheme.onErrorContainer,
             style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Start,
+            textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-
-//        Box(
-//            Modifier
-//                .align(Alignment.TopEnd)
-//                .size(256.dp)
-//                .clip(MaterialShapes.Boom.toShape())
-//                .background(MaterialTheme.colorScheme.surfaceContainer)
-//        )
     }
 }
